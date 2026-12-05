@@ -142,6 +142,7 @@ export interface CallingServiceSettings {
 }
 
 export type ChatBubbleStyle = 'classic' | 'minimal' | 'soft';
+export type ChatAccent = 'brand' | 'graphite' | 'emerald' | 'violet' | 'rose';
 
 export interface BanaUserSettings {
   uid: string;
@@ -150,6 +151,11 @@ export interface BanaUserSettings {
   themeMode: ThemeMode;
   messengerTheme: MessengerThemeMode;
   chatBubbleStyle?: ChatBubbleStyle;
+  chatAccent?: ChatAccent;
+  /** Per-conversation colour overrides (conversation id -> colour). Kept in the user's own settings. */
+  chatAccentByConv?: Record<string, ChatAccent>;
+  /** Message ids the user chose to hide for themselves ("Delete for me"), newest last, capped. */
+  hiddenMessageIds?: string[];
   messengerSoundEnabled?: boolean;
   callNotificationsEnabled?: boolean;
   isPrivateAccount?: boolean;
@@ -234,6 +240,8 @@ export interface BanaPost {
   pollQuestion?: string;
   pollOptions?: PollOption[];
   pollVoters?: Record<string, string>;
+  /** Background theme id for short text posts (see lib/textPostThemes). Absent on older posts. */
+  textTheme?: string;
   hashtags?: string[];
   taggedUsernames?: string[];
   locationName?: string;

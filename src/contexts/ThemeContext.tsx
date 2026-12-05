@@ -19,12 +19,12 @@ function getSystemTheme(): 'light' | 'dark' {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [themeMode, setThemeModeState] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem('bana_admin_theme_mode');
+    const saved = localStorage.getItem('bana_theme_mode');
     return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light';
   });
 
   const [messengerTheme, setMessengerThemeState] = useState<MessengerThemeMode>(() => {
-    const saved = localStorage.getItem('bana_admin_messenger_theme');
+    const saved = localStorage.getItem('bana_messenger_theme');
     return saved === 'light' || saved === 'dark' || saved === 'match' ? saved : 'match';
   });
 
@@ -52,12 +52,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const setThemeMode = (mode: ThemeMode) => {
     setThemeModeState(mode);
-    localStorage.setItem('bana_admin_theme_mode', mode);
+    localStorage.setItem('bana_theme_mode', mode);
   };
 
   const setMessengerTheme = (mode: MessengerThemeMode) => {
     setMessengerThemeState(mode);
-    localStorage.setItem('bana_admin_messenger_theme', mode);
+    localStorage.setItem('bana_messenger_theme', mode);
   };
 
   return (

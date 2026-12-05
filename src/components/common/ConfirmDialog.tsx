@@ -49,7 +49,7 @@ export function ConfirmDialog({
               className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
                 variant === 'danger'
                   ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400'
-                  : 'bg-[#1877F2]/10 text-[#1877F2]'
+                  : 'bg-brand/10 text-brand'
               }`}
             >
               <AlertTriangle className="w-4 h-4" />
@@ -90,7 +90,7 @@ export function ConfirmDialog({
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white disabled:opacity-60 transition-colors ${
               variant === 'danger'
                 ? 'bg-rose-600 hover:bg-rose-700'
-                : 'bg-[#1877F2] hover:bg-[#166FE5]'
+                : 'bg-brand hover:bg-brand-hover'
             }`}
           >
             {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

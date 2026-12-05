@@ -1,6 +1,39 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* BANA design system: BANA Blue #0866FF primary, white cards on a soft blue-gray (#F3F6FA) page, deep navy dark mode. */
+/* Keep previously saved Story backgrounds (stored as class strings) rendering. */
+@source inline("bg-gradient-to-br from-[#1877F2] via-blue-600 to-indigo-700 from-rose-500 via-pink-600 to-amber-500 from-emerald-600 via-teal-600 to-cyan-700 from-neutral-900 via-slate-800 to-neutral-950");
+
+@theme {
+  --color-brand: #0866FF;
+  --color-brand-hover: #0757D6;
+  --color-neutral-50: #F8FAFD;
+  --color-neutral-100: #F3F6FA;
+  --color-neutral-200: #E3E9F2;
+  --color-neutral-300: #CBD5E1;
+  --color-neutral-500: #778195;
+  --color-neutral-800: #222E44;
+  --color-neutral-900: #172033;
+  --color-neutral-950: #0B1220;
+}
+.dark {
+  --color-brand: #4C8DFF;
+  --color-brand-hover: #7AA9FF;
+}
+
+/* Chat wallpaper: very light blue-gray with tiny abstract shapes, kept subtle so messages stay readable. */
+.bana-chat-wallpaper {
+  background-color: #F3F6FA;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%230866FF' stroke-opacity='0.07' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='24' cy='28' r='6'/%3E%3Cpath d='M92 22q8-10 16 0t16 0'/%3E%3Cpath d='M128 70l8 8m0-8l-8 8'/%3E%3Ccircle cx='60' cy='88' r='3'/%3E%3Cpath d='M20 120q10-12 20 0t20 0'/%3E%3Crect x='104' y='112' width='12' height='12' rx='4'/%3E%3Cpath d='M76 140l6 6m0-6l-6 6'/%3E%3Cpath d='M52 48l5-8 5 8z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+.bana-chat-wallpaper-dark {
+  background-color: #0B1220;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23FFFFFF' stroke-opacity='0.045' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='24' cy='28' r='6'/%3E%3Cpath d='M92 22q8-10 16 0t16 0'/%3E%3Cpath d='M128 70l8 8m0-8l-8 8'/%3E%3Ccircle cx='60' cy='88' r='3'/%3E%3Cpath d='M20 120q10-12 20 0t20 0'/%3E%3Crect x='104' y='112' width='12' height='12' rx='4'/%3E%3Cpath d='M76 140l6 6m0-6l-6 6'/%3E%3Cpath d='M52 48l5-8 5 8z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
 @layer base {
   :root {
     --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -102,5 +135,26 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@keyframes bana-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+/* BANA Reels: the reel column is the only thing locked to 9:16. Mobile = full stage; desktop = centred, capped column. */
+.bana-reel-column {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+@media (min-width: 640px) {
+  .bana-reel-column {
+    width: auto;
+    height: min(calc(100% - 2rem), 853px);
+    aspect-ratio: 9 / 16;
+    border-radius: 1rem;
   }
 }
