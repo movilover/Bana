@@ -576,7 +576,7 @@ export function DiscoverPage() {
                 onClick={() => openComposer('text')}
                 className="flex-1 text-left h-10 px-4 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-700/70 transition-colors"
               >
-                {profile ? `Share something with BANA, ${profile.displayName.split(' ')[0]}...` : 'Sign in to post to BANA...'}
+                {profile ? `What's on your mind, ${profile.displayName.split(' ')[0]}?` : 'Sign in to post to BANA...'}
               </button>
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800 gap-2 overflow-x-auto no-scrollbar">
@@ -593,20 +593,6 @@ export function DiscoverPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap"
               >
                 <Video className="w-4 h-4 text-emerald-600" /> Video
-              </button>
-              <button
-                type="button"
-                onClick={() => openComposer('voice')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap"
-              >
-                <Mic className="w-4 h-4 text-rose-600" /> Voice
-              </button>
-              <button
-                type="button"
-                onClick={() => openComposer('poll')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap"
-              >
-                <BarChart2 className="w-4 h-4 text-amber-600" /> Poll
               </button>
             </div>
           </section>

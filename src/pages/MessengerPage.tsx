@@ -34,6 +34,8 @@ import {
   ShieldAlert,
   ChevronUp,
   Music,
+  MessageCircle,
+  SquarePen,
 } from 'lucide-react';
 import {
   collection,
@@ -68,6 +70,9 @@ import { createSocialNotification } from '@/src/lib/socialGraph';
 import { realtimeSocket } from '@/src/lib/calling/realtimeClient';
 import { AppShell } from '@/src/components/layout/AppShell';
 import { Avatar } from '@/src/components/common/Avatar';
+import { BanaLogo } from '@/src/components/common/BanaLogo';
+import { StoryCarousel } from '@/src/components/feed/StoryCarousel';
+import { CreateModal } from '@/src/components/create/CreateModal';
 import { CommentSkeleton, ErrorNotice } from '@/src/components/common/Skeletons';
 import { useVisualViewport } from '@/src/lib/useVisualViewport';
 import { useOnReconnect } from '@/src/lib/connectivity';
@@ -123,7 +128,7 @@ function getCreatedMs(val: any): number {
 export function MessengerPage() {
   const { conversationId } = useParams();
   const navigate = useNavigate();
-  const { firebaseUser, profile, settings, platformSettings, updateLocalSettings } = useAuth();
+  const { firebaseUser, profile, settings, platformSettings, updateLocalSettings, adminRole } = useAuth();
   const { resolvedMessengerTheme, messengerTheme } = useTheme();
   const { startCall, startGroupCall, joinGroupCall, activeGroupRoomsByConversation } = useCall();
   const toast = useToast();
@@ -138,6 +143,8 @@ export function MessengerPage() {
   const [threadSearchOpen, setThreadSearchOpen] = useState(false);
   const [threadSearchQuery, setThreadSearchQuery] = useState('');
   const [tab, setTab] = useState<SidebarTab>('all');
+  const [storyComposerOpen, setStoryComposerOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [showArchived, setShowArchived] = useState(false);
 
   const [textInput, setTextInput] = useState('');
@@ -199,6 +206,8 @@ export function MessengerPage() {
   const longPressRef = useRef<{ timer: number | null; x: number; y: number }>({ timer: null, x: 0, y: 0 });
 
   const isDarkChat = resolvedMessengerTheme === 'dark';
+  // Phone, conversation list: the bottom navigation stays visible under the list (hidden while typing / inside a thread).
+  const navVisibleBelow = !conversationId && typeof window !== 'undefined' && vv.height > window.innerHeight * 0.8;
   const bubbleStyle: ChatBubbleStyle = settings?.chatBubbleStyle || 'classic';
 
   // Subscribe to conversations with pagination
@@ -919,6 +928,25 @@ export function MessengerPage() {
       getConvDisplay(c).online
   ).length;
 
+  // Chats tab badge: how many conversations have something unread (real counts from the conversations list).
+  const unreadChats = firebaseUser
+    ? conversations.filter((c) => (c.unreadCounts?.[firebaseUser.uid] || 0) > 0 && !(c.archivedBy || []).includes(firebaseUser.uid)).length
+    : 0;
+
+  const openStoryComposer = () => {
+    if (profile && profile.accountStatus !== 'active') {
+      toast.error(
+        profile.accountRestrictionNote || `Your account is currently ${profile.accountStatus}. Publishing actions are disabled.`
+      );
+      return;
+    }
+    if (platformSettings.maintenanceMode && !adminRole) {
+      toast.error(platformSettings.maintenanceMessage || 'BANA is currently in maintenance mode.');
+      return;
+    }
+    setStoryComposerOpen(true);
+  };
+
   const filteredConversations = conversations.filter((c) => {
     const isArchived = (c.archivedBy || []).includes(firebaseUser.uid);
     const isReq = Boolean(c.isRequest && c.requestRecipientId === firebaseUser.uid);
@@ -1000,8 +1028,10 @@ export function MessengerPage() {
     <AppShell fullBleed>
       <div
         style={{ ['--bana-vvh' as string]: `${vv.height}px`, ['--bana-vvt' as string]: `${vv.offsetTop}px` }}
-        className={`fixed inset-x-0 top-[var(--bana-vvt)] z-[45] h-[var(--bana-vvh)] lg:static lg:z-auto lg:top-auto lg:h-[calc(100vh-3.5rem)] flex overflow-hidden transition-colors ${
-          isDarkChat ? 'bg-neutral-950 text-neutral-100' : 'bg-white text-neutral-950'
+        className={`fixed inset-x-0 top-[var(--bana-vvt)] z-[45] ${
+          navVisibleBelow ? 'h-[calc(var(--bana-vvh)-4rem)]' : 'h-[var(--bana-vvh)]'
+        } lg:static lg:z-auto lg:top-auto lg:h-[calc(100vh-3.5rem)] flex overflow-hidden transition-colors ${
+          isDarkChat ? 'dark bg-neutral-950 text-neutral-100' : 'bg-white text-neutral-950'
         }`}
       >
         {/* Conversation Sidebar */}
@@ -1012,7 +1042,7 @@ export function MessengerPage() {
             isDarkChat ? 'border-neutral-800 bg-neutral-950' : 'border-neutral-200 bg-white'
           }`}
         >
-          <div className={`p-4 border-b space-y-3 ${isDarkChat ? 'border-neutral-800' : 'border-neutral-200'}`}>
+          <div className={`px-4 pt-3 pb-3 border-b space-y-3 ${isDarkChat ? 'border-neutral-800' : 'border-neutral-200'}`}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
@@ -1025,16 +1055,14 @@ export function MessengerPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate(`/profile/${profile.username}`)}
-                  title="Your BANA profile"
-                  className="shrink-0"
+                  onClick={() => navigate('/discover')}
+                  aria-label="BANA home"
+                  title="BANA"
+                  className="flex items-center gap-2.5 min-w-0"
                 >
-                  <Avatar src={profile.avatarUrl} name={profile.displayName} size="sm" />
+                  <BanaLogo compact />
+                  <h1 className="font-display font-extrabold text-[26px] leading-none tracking-tight">BANA</h1>
                 </button>
-                <div className="min-w-0">
-                  <h1 className="font-display font-bold text-base leading-tight truncate">BANA Messenger</h1>
-                  <p className="text-[11px] text-neutral-500 truncate">@{profile.username}</p>
-                </div>
               </div>
 
               <div className="flex items-center gap-1 relative shrink-0">
@@ -1043,11 +1071,11 @@ export function MessengerPage() {
                   onClick={() => toggleMessengerTheme()}
                   title={`Messenger theme: ${messengerTheme}`}
                   aria-label="Toggle Messenger light or dark theme"
-                  className={`h-9 w-9 rounded-xl border flex items-center justify-center ${
-                    isDarkChat ? 'border-neutral-800 hover:bg-neutral-900' : 'border-neutral-200 hover:bg-neutral-100'
+                  className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors ${
+                    isDarkChat ? 'hover:bg-neutral-900' : 'hover:bg-neutral-100'
                   }`}
                 >
-                  {isDarkChat ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                  {isDarkChat ? <Sun className="w-[22px] h-[22px]" /> : <Moon className="w-[22px] h-[22px]" />}
                 </button>
 
                 <button
@@ -1055,11 +1083,26 @@ export function MessengerPage() {
                   onClick={() => setAppearanceOpen((v) => !v)}
                   title="Messenger appearance & privacy"
                   aria-label="Messenger customization settings"
-                  className={`h-9 w-9 rounded-xl border flex items-center justify-center ${
-                    isDarkChat ? 'border-neutral-800 hover:bg-neutral-900' : 'border-neutral-200 hover:bg-neutral-100'
+                  className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors ${
+                    isDarkChat ? 'hover:bg-neutral-900' : 'hover:bg-neutral-100'
                   }`}
                 >
-                  <Settings className="w-4 h-4" />
+                  <Settings className="w-[22px] h-[22px]" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    searchInputRef.current?.focus();
+                    searchInputRef.current?.scrollIntoView?.({ block: 'nearest' });
+                  }}
+                  aria-label="Search conversations"
+                  title="Search"
+                  className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors ${
+                    isDarkChat ? 'hover:bg-neutral-900' : 'hover:bg-neutral-100'
+                  }`}
+                >
+                  <Search className="w-[22px] h-[22px]" />
                 </button>
 
                 <button
@@ -1067,9 +1110,11 @@ export function MessengerPage() {
                   onClick={() => setNewChatOpen(true)}
                   aria-label="New conversation or group"
                   title="New chat or group"
-                  className="h-9 w-9 rounded-xl bg-brand text-white flex items-center justify-center hover:bg-brand-hover"
+                  className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors ${
+                    isDarkChat ? 'hover:bg-neutral-900' : 'hover:bg-neutral-100'
+                  }`}
                 >
-                  <Plus className="w-4 h-4" />
+                  <SquarePen className="w-[22px] h-[22px]" />
                 </button>
 
                 {appearanceOpen && (
@@ -1187,80 +1232,102 @@ export function MessengerPage() {
             </div>
 
             <div className="relative">
-              <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-[18px] h-[18px] text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
+                ref={searchInputRef}
                 type="search"
                 value={convSearch}
                 onChange={(e) => setConvSearch(e.target.value)}
-                placeholder="Search people, @username, chats..."
-                className={`w-full h-9 pl-9 pr-3 rounded-xl border text-xs ${
-                  isDarkChat
-                    ? 'border-neutral-800 bg-neutral-900 text-white'
-                    : 'border-neutral-200 bg-neutral-50 text-neutral-950'
+                placeholder="Search people, groups, chats..."
+                aria-label="Search conversations"
+                className={`w-full h-11 pl-11 pr-4 rounded-2xl border-0 text-[15px] outline-none transition-colors placeholder:text-neutral-400 focus:ring-2 focus:ring-brand/40 ${
+                  isDarkChat ? 'bg-neutral-900 text-white' : 'bg-[#F0F2F5] text-neutral-950'
                 }`}
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Stories: real stories from BANA (same data and full-screen viewer as the Home feed) */}
+            {!convSearch.trim() && tab !== 'calls' && !showArchived && (
+              <StoryCarousel variant="circles" dark={isDarkChat} onAddStory={openStoryComposer} />
+            )}
+
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 pt-1 pb-0.5" role="tablist" aria-label="Conversation filters">
               {(
                 [
-                  { id: 'all', label: 'Chats' },
-                  { id: 'active', label: activeNowCount > 0 ? `Active (${activeNowCount})` : 'Active' },
-                  { id: 'groups', label: 'Groups' },
-                ] as { id: SidebarTab; label: string }[]
-              ).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    setShowArchived(false);
-                    setTab(t.id);
-                  }}
-                  className={`h-9 px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
-                    !showArchived && tab === t.id
-                      ? 'bg-brand text-white shadow-sm'
-                      : isDarkChat
-                      ? 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
-                      : 'bg-[#EEF2F8] text-neutral-600 hover:bg-[#E3E9F2]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {(
-                [
-                  { id: 'unread', label: 'Unread' },
-                  { id: 'requests', label: requestsCount > 0 ? `Requests (${requestsCount})` : 'Requests' },
-                  { id: 'calls', label: 'Calls' },
-                ] as { id: SidebarTab; label: string }[]
-              ).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    setShowArchived(false);
-                    setTab(t.id);
-                  }}
-                  className={`h-7 px-3 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors ${
-                    !showArchived && tab === t.id
-                      ? 'border-brand text-brand bg-brand/10'
-                      : 'border-neutral-200 dark:border-neutral-800 text-neutral-500'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
+                  { id: 'all', label: 'Chats', icon: MessageCircle, badge: unreadChats, dot: false },
+                  { id: 'active', label: activeNowCount > 0 ? `Active (${activeNowCount})` : 'Active', icon: null, badge: 0, dot: true },
+                  { id: 'groups', label: 'Groups', icon: Users, badge: 0, dot: false },
+                  { id: 'calls', label: 'Calls', icon: Phone, badge: 0, dot: false },
+                ] as { id: SidebarTab; label: string; icon: React.ComponentType<{ className?: string }> | null; badge: number; dot: boolean }[]
+              ).map((t) => {
+                const selected = !showArchived && tab === t.id;
+                const Icon = t.icon;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => {
+                      setShowArchived(false);
+                      setTab(t.id);
+                    }}
+                    className={`relative shrink-0 h-10 px-3 max-[380px]:px-2.5 rounded-full text-[13px] max-[380px]:text-[12px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
+                      selected
+                        ? 'bg-brand text-white shadow-sm'
+                        : isDarkChat
+                        ? 'bg-neutral-900 text-neutral-200 hover:bg-neutral-800'
+                        : 'bg-[#EEF2F8] text-neutral-700 hover:bg-[#E3E9F2]'
+                    }`}
+                  >
+                    {t.dot ? <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true" /> : Icon ? <Icon className="w-[17px] h-[17px]" /> : null}
+                    {t.label}
+                    {t.badge > 0 && (
+                      <span
+                        className={`absolute -top-1 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ${
+                          isDarkChat ? 'ring-neutral-950' : 'ring-white'
+                        }`}
+                      >
+                        {t.badge > 99 ? '99+' : t.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-neutral-500 px-0.5">
-              <span>{showArchived ? 'Viewing Archived Chats' : 'Inbox'}</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: 'unread', label: 'Unread' },
+                    { id: 'requests', label: requestsCount > 0 ? `Requests (${requestsCount})` : 'Requests' },
+                  ] as { id: SidebarTab; label: string }[]
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setShowArchived(false);
+                      setTab(t.id);
+                    }}
+                    className={`h-7 px-3 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors ${
+                      !showArchived && tab === t.id
+                        ? 'border-brand text-brand bg-brand/10'
+                        : isDarkChat
+                        ? 'border-neutral-800 text-neutral-400'
+                        : 'border-neutral-200 text-neutral-500'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={() => setShowArchived((v) => !v)}
-                className={`inline-flex items-center gap-1 font-medium hover:underline ${
-                  showArchived ? 'text-brand' : ''
+                className={`inline-flex items-center gap-1 text-[11px] font-medium hover:underline shrink-0 ${
+                  showArchived ? 'text-brand' : 'text-neutral-500'
                 }`}
               >
                 <Archive className="w-3 h-3" />
@@ -1307,7 +1374,7 @@ export function MessengerPage() {
                       key={c.id}
                       type="button"
                       onClick={() => navigate(`/messages/${c.id}`)}
-                      className={`w-full px-4 py-2.5 flex items-center gap-3 text-left transition-colors ${
+                      className={`w-full px-4 py-3 flex items-center gap-3.5 text-left transition-colors ${
                         active
                           ? isDarkChat
                             ? 'bg-neutral-900'
@@ -1322,18 +1389,18 @@ export function MessengerPage() {
                         {info.online && (
                           <span
                             title="Online now"
-                            className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-neutral-950"
+                            className="absolute bottom-0.5 right-0.5 h-4 w-4 rounded-full bg-emerald-500 ring-[2.5px] ring-white dark:ring-neutral-950"
                           />
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0 flex items-center gap-1.5">
-                            <p className="text-sm font-semibold truncate">{info.name}</p>
+                            <p className={`text-[15px] truncate ${unread > 0 ? 'font-bold' : 'font-semibold'}`}>{info.name}</p>
                             {!c.isGroup && info.otherId && <LiveVerifiedBadge uid={info.otherId} size={13} />}
                             {muted && <BellOff className="w-3 h-3 text-neutral-400 shrink-0" />}
                           </div>
-                          <span className="text-[11px] text-neutral-400 shrink-0">
+                          <span className={`text-xs shrink-0 ${unread > 0 ? 'text-brand font-semibold' : 'text-neutral-400'}`}>
                             {formatRelativeTime(c.updatedAt)}
                           </span>
                         </div>
@@ -1342,7 +1409,7 @@ export function MessengerPage() {
                         )}
                         <div className="flex items-center justify-between gap-2 mt-0.5">
                           <p
-                            className={`text-xs truncate ${
+                            className={`text-[13px] truncate ${
                               unread > 0
                                 ? isDarkChat
                                   ? 'font-semibold text-white'
@@ -1357,7 +1424,7 @@ export function MessengerPage() {
                             {c.lastMessageText || 'No messages yet'}
                           </p>
                           {unread > 0 && (
-                            <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-brand text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+                            <span className="h-[22px] min-w-[22px] px-1.5 rounded-full bg-brand text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                               {unread}
                             </span>
                           )}
@@ -2465,6 +2532,12 @@ export function MessengerPage() {
           }
         }}
         onCancel={() => setConfirmState(null)}
+      />
+      <CreateModal
+        isOpen={storyComposerOpen}
+        initialMode="story"
+        onClose={() => setStoryComposerOpen(false)}
+        onCreated={() => setStoryComposerOpen(false)}
       />
     </AppShell>
   );

@@ -121,6 +121,7 @@ function synthChime(volume: number) {
 const PATTERNS: Record<ReactionType, { freqs: number[]; type: OscillatorType }> = {
   like: { freqs: [520, 780], type: 'sine' },
   love: { freqs: [440, 554, 659], type: 'sine' },
+  care: { freqs: [392, 494, 587], type: 'sine' },
   haha: { freqs: [660, 740, 660, 740], type: 'triangle' },
   wow: { freqs: [420, 840], type: 'sine' },
   sad: { freqs: [440, 330], type: 'sine' },

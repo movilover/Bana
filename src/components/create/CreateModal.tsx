@@ -64,6 +64,10 @@ import {
   updateUploadTask,
 } from '@/src/lib/uploadTracker';
 import { VoiceRecorder } from '@/src/components/voice/VoiceRecorderAndPlayer';
+import { Avatar } from '@/src/components/common/Avatar';
+import { HashtagTextarea } from '@/src/components/create/HashtagTextarea';
+import { extractHashtags, mergeHashtags } from '@/src/lib/hashtags';
+import { rememberPublishedHashtags } from '@/src/lib/hashtagSuggestions';
 import { ReelUploadModal } from '@/src/components/reels/ReelUploadModal';
 import {
   Dropzone,
@@ -95,8 +99,6 @@ const POST_MODES: { id: CreateMode; label: string; icon: React.ComponentType<{ c
   { id: 'text', label: 'Post', icon: FileText },
   { id: 'image', label: 'Photos', icon: ImageIcon },
   { id: 'video', label: 'Video', icon: Video },
-  { id: 'poll', label: 'Poll', icon: BarChart2 },
-  { id: 'voice', label: 'Voice', icon: Mic },
 ];
 
 const STORY_GRADIENTS = [
@@ -270,8 +272,11 @@ export function CreateModal({
         ? 'voice'
         : 'text'
     );
-    setContent(draft.content || '');
-    setHashtagsRaw((draft.hashtags || []).map((h) => `#${h}`).join(', '));
+    // Old drafts kept hashtags in a separate field: show them inside the text so the user can see and edit them.
+    const inText = extractHashtags(draft.content || '');
+    const missingTags = mergeHashtags(draft.hashtags).filter((h) => !inText.includes(h));
+    setContent((draft.content || '') + (missingTags.length ? `${draft.content ? '\n\n' : ''}${missingTags.map((h) => `#${h}`).join(' ')}` : ''));
+    setHashtagsRaw('');
     setTaggedRaw((draft.taggedUsernames || []).map((t) => `@${t}`).join(', '));
     setLocationName(draft.locationName || '');
     setVisibility(draft.visibility || 'public');
@@ -325,7 +330,7 @@ export function CreateModal({
     };
 
     try {
-      const hashtags = parseTags(hashtagsRaw, '#');
+      const hashtags = mergeHashtags(extractHashtags(content), parseTags(hashtagsRaw, '#'));
       const taggedUsernames = parseTags(taggedRaw, '@');
 
       if (mode === 'story') {
@@ -613,6 +618,7 @@ export function CreateModal({
           }).catch(() => {});
         }
         toast.success(asDraft ? 'Post saved to drafts.' : 'Post published.');
+        if (!asDraft) rememberPublishedHashtags(hashtags, firebaseUser.uid);
       }
 
       if (taskId) completeUploadTask(taskId);
@@ -839,9 +845,9 @@ export function CreateModal({
     <ModalShell
       icon={FileText}
       title={communityName ? `Post in ${communityName}` : 'Create Post'}
-      subtitle={activeDraftId ? 'Editing saved draft — publish when ready' : 'Share something with your community'}
+      subtitle={activeDraftId ? 'Editing saved draft — publish when ready' : undefined}
       onClose={closeAndReset}
-      onBack={startWithChooser ? () => setChooser(true) : undefined}
+      onBack={startWithChooser ? () => setChooser(true) : closeAndReset}
       closeLabel="Close composer"
       actions={
         <button
@@ -860,13 +866,32 @@ export function CreateModal({
           <button type="button" disabled={submitting} onClick={() => handlePublish(true)} className={btnSecondary}>
             Save Draft
           </button>
-          <button type="button" disabled={submitting} onClick={() => handlePublish(false)} className={btnPrimary}>
+          <button type="button" disabled={submitting} onClick={() => handlePublish(false)} className={`${btnPrimary} flex-1 sm:flex-none`}>
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
             {submitting ? 'Publishing...' : 'Publish'}
           </button>
         </>
       }
     >
+      {/* Who is posting + who can see it (Facebook-style header row) */}
+      <div className="flex items-center gap-3">
+        <Avatar src={profile.avatarUrl} name={profile.displayName} size="md" />
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-neutral-950 dark:text-white truncate">{profile.displayName}</p>
+          <select
+            aria-label="Post Visibility"
+            value={visibility}
+            onChange={(e) => setVisibility(e.target.value as PostVisibility)}
+            className="mt-0.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900 text-xs font-semibold text-neutral-800 dark:text-neutral-200 px-2 py-1 outline-none focus:border-brand"
+          >
+            <option value="public">Public</option>
+            <option value="followers">Followers</option>
+            <option value="friends">Friends</option>
+            <option value="only_me">Only me</option>
+          </select>
+        </div>
+      </div>
+
       <Segmented items={POST_MODES} value={mode} onChange={switchPostMode} />
 
       {showDrafts && (
@@ -914,42 +939,46 @@ export function CreateModal({
       {errorBox}
 
       {mode !== 'poll' && mode !== 'voice' && (
-        <Field label={mode === 'text' ? 'What would you like to share?' : 'Caption'}>
-          <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            rows={mode === 'text' ? 5 : 3}
-            placeholder="What would you like to share with your community?"
-            className={textareaCls}
-          />
-        </Field>
+        <HashtagTextarea
+          value={content}
+          onChange={setContent}
+          rows={mode === 'text' ? 6 : 3}
+          ariaLabel={mode === 'text' ? 'Post text' : 'Caption'}
+          placeholder={
+            mode === 'text'
+              ? `What's on your mind, ${(profile.displayName || '').split(' ')[0] || 'friend'}?`
+              : 'Write a caption... (use # for hashtags)'
+          }
+          className={`${textareaCls} text-base`}
+        />
       )}
 
       {mode === 'text' && (
         <div className="space-y-2">
-          <p className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Background (optional, short posts up to {TEXT_THEME_MAX_CHARS} characters)</p>
-          <div className="flex flex-wrap gap-2">
+          <p className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Background · short posts up to {TEXT_THEME_MAX_CHARS} characters</p>
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => setTextTheme('none')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
-                textTheme === 'none' ? 'border-brand bg-brand/10 text-brand' : 'border-neutral-200 dark:border-neutral-800'
+              aria-label="No background"
+              aria-pressed={textTheme === 'none'}
+              className={`h-9 w-9 rounded-full border-2 bg-white dark:bg-neutral-900 text-[10px] font-bold text-neutral-500 ${
+                textTheme === 'none' ? 'border-brand' : 'border-neutral-200 dark:border-neutral-700'
               }`}
             >
-              None
+              Aa
             </button>
             {TEXT_POST_THEMES.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTextTheme(t.id)}
+                aria-label={`${t.label} background`}
                 aria-pressed={textTheme === t.id}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${t.cls} ${
+                className={`h-9 w-9 rounded-full ${t.cls} ${
                   textTheme === t.id ? 'ring-2 ring-brand ring-offset-2 dark:ring-offset-neutral-950' : ''
                 }`}
-              >
-                {t.label}
-              </button>
+              />
             ))}
           </div>
           {textTheme !== 'none' && content.trim().length > TEXT_THEME_MAX_CHARS && (
@@ -1047,53 +1076,37 @@ export function CreateModal({
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Hashtags">
-          <input
-            type="text"
-            value={hashtagsRaw}
-            onChange={(e) => setHashtagsRaw(e.target.value)}
-            placeholder="dhaka, photography"
-            className={inputCls}
-          />
-        </Field>
-        <Field label="Tag people">
-          <input
-            type="text"
-            value={taggedRaw}
-            onChange={(e) => setTaggedRaw(e.target.value)}
-            placeholder="@alex, @sadia"
-            className={inputCls}
-          />
-        </Field>
-        <Field label="Discovery Category">
-          <select
-            aria-label="Discovery Category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value as DiscoveryCategory)}
-            className={inputCls}
-          >
-            {DISCOVERY_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Audience">
-          <select
-            aria-label="Post Visibility"
-            value={visibility}
-            onChange={(e) => setVisibility(e.target.value as PostVisibility)}
-            className={inputCls}
-          >
-            <option value="public">Public</option>
-            <option value="followers">Followers</option>
-            <option value="friends">Friends</option>
-            <option value="only_me">Only me</option>
-          </select>
-        </Field>
-      </div>
+      <details className="group rounded-2xl border border-neutral-200 dark:border-neutral-800">
+        <summary className="cursor-pointer select-none list-none px-4 py-3 text-sm font-semibold text-neutral-800 dark:text-neutral-200 flex items-center justify-between">
+          More options
+          <span className="text-xs font-medium text-neutral-500">Tag people · Category</span>
+        </summary>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 px-4 pb-4">
+          <Field label="Tag people">
+            <input
+              type="text"
+              value={taggedRaw}
+              onChange={(e) => setTaggedRaw(e.target.value)}
+              placeholder="@alex, @sadia"
+              className={inputCls}
+            />
+          </Field>
+          <Field label="Discovery Category">
+            <select
+              aria-label="Discovery Category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as DiscoveryCategory)}
+              className={inputCls}
+            >
+              {DISCOVERY_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      </details>
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={detectLocation} className={`${btnSecondary} !min-h-[40px] !text-xs`}>

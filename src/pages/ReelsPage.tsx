@@ -28,6 +28,8 @@ import {
   Link2,
   RefreshCw,
   Bell,
+  Users,
+  Flame,
 } from 'lucide-react';
 import {
   collection,
@@ -1415,7 +1417,16 @@ export function ReelsPage() {
                       active ? 'bg-brand text-white shadow-md' : 'text-white/85 hover:text-white hover:bg-white/10'
                     }`}
                   >
-                    {t.label}
+                    <span className="inline-flex items-center justify-center gap-1.5">
+                      {t.id === 'recommended' ? (
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                      ) : t.id === 'following' ? (
+                        <Users className="w-3.5 h-3.5" />
+                      ) : (
+                        <Flame className="w-3.5 h-3.5" />
+                      )}
+                      {t.label}
+                    </span>
                   </button>
                 );
               })}

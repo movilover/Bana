@@ -9,6 +9,13 @@ vi.mock('@/src/contexts/ToastContext', () => ({ useToast: () => ({ success: vi.f
 vi.mock('@/src/components/reels/ReelUploadModal', () => ({ ReelUploadModal: () => <div data-testid="reel-screen">REEL SCREEN</div> }));
 vi.mock('@/src/components/voice/VoiceRecorderAndPlayer', () => ({ VoiceRecorder: () => <div>voice</div> }));
 vi.mock('@/src/firebase', () => ({ db: {}, storage: {}, auth: {} }));
+vi.mock('@/src/lib/hashtagSuggestions', () => ({
+  warmHashtagIndex: vi.fn(),
+  rememberPublishedHashtags: vi.fn(),
+  suggestHashtags: vi.fn(async (q: string) =>
+    [{ tag: 'dhaka', total: 12 }, { tag: 'dhanmondi', total: 5 }, { tag: 'food', total: 3 }].filter((t) => t.tag.startsWith(q))
+  ),
+}));
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(), query: vi.fn(), where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), getDocs: vi.fn(async () => ({ docs: [] })),
   addDoc: vi.fn(), doc: vi.fn(), setDoc: vi.fn(), updateDoc: vi.fn(), deleteDoc: vi.fn(), serverTimestamp: () => 'TS', onSnapshot: vi.fn(() => () => {}),
@@ -55,11 +62,28 @@ describe('Upload screens are strictly separated', () => {
     fireEvent.click(screen.getByText('Reel').closest('button')!);
     expect(screen.getByTestId('reel-screen')).toBeTruthy();
   });
-  it('Post kinds switcher never contains Story or Reel and Poll shows poll fields', () => {
+  it('Post kinds switcher offers only Post / Photos / Video (no Story, Reel, Poll or Voice)', () => {
     render(<CreateModal {...base} initialMode="text" />);
-    fireEvent.click(screen.getByRole('tab', { name: /poll/i }));
-    expect(screen.getByPlaceholderText(/Ask a poll question/i)).toBeTruthy();
+    for (const name of [/^post$/i, /photos/i, /video/i]) expect(screen.getByRole('tab', { name })).toBeTruthy();
+    for (const name of [/story/i, /reel/i, /poll/i, /voice/i]) expect(screen.queryByRole('tab', { name })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /photos/i }));
     expect(text()).toContain('Add photos');
+  });
+  it('Post screen is Facebook-style: no separate Hashtags field, extras are folded into More options', () => {
+    render(<CreateModal {...base} initialMode="text" />);
+    expect(screen.getByLabelText('Post Visibility')).toBeTruthy();
+    expect(screen.queryByPlaceholderText('dhaka, photography')).toBeNull();
+    expect(text()).toContain('More options');
+    expect(screen.getByLabelText('Back')).toBeTruthy();
+  });
+  it('Typing # shows matching hashtags and tapping one completes the word', async () => {
+    render(<CreateModal {...base} initialMode="text" />);
+    const box = screen.getByLabelText('Post text') as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: 'Nice day #dh', selectionStart: 12 } });
+    const chip = await screen.findByRole('option', { name: /dhaka/i });
+    expect(screen.getByRole('option', { name: /dhanmondi/i })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /food/i })).toBeNull();
+    fireEvent.click(chip);
+    expect((screen.getByLabelText('Post text') as HTMLTextAreaElement).value).toBe('Nice day #dhaka ');
   });
 });

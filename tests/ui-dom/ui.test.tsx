@@ -22,7 +22,7 @@ describe('ReactionPickerButton', () => {
     fireEvent.click(screen.getByRole('button', { name: /love/i }));
     expect(onSelect).toHaveBeenCalledWith('love');
   });
-  it('press and hold opens the six-reaction tray (touch) without applying Like', () => {
+  it('press and hold opens the seven-reaction tray (touch) without applying Like', () => {
     vi.useFakeTimers();
     const onSelect = vi.fn();
     render(<ReactionPickerButton currentReaction={null} totalCount={0} onSelect={onSelect} />);
@@ -30,7 +30,8 @@ describe('ReactionPickerButton', () => {
     fireEvent.pointerDown(btn, { pointerType: 'touch', button: 0 });
     act(() => { vi.advanceTimersByTime(450); });
     expect(screen.getByRole('menu')).toBeTruthy();
-    expect(screen.getAllByRole('menuitem')).toHaveLength(6);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(7);
+    expect(screen.getAllByRole('menuitem').map((m) => m.getAttribute('aria-label'))).toEqual(['Like', 'Love', 'Care', 'Haha', 'Wow', 'Sad', 'Angry']);
     fireEvent.pointerUp(btn, { pointerType: 'touch' });
     fireEvent.click(btn); // the click that follows a long-press must NOT apply Like
     expect(onSelect).not.toHaveBeenCalled();

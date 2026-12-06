@@ -45,7 +45,17 @@ import { readSessionCache, writeSessionCache } from '@/src/lib/firebasePlan';
 
 const STORY_DURATION_MS = 5500;
 
-export function StoryCarousel({ onAddStory }: { onAddStory: () => void }) {
+export function StoryCarousel({
+  onAddStory,
+  variant = 'cards',
+  dark = false,
+}: {
+  onAddStory: () => void;
+  /** 'cards' = Home feed (tall previews). 'circles' = Messenger (round avatars with a ring). */
+  variant?: 'cards' | 'circles';
+  /** circles only: force the Messenger light/dark palette (it can differ from the site theme) */
+  dark?: boolean;
+}) {
   const { firebaseUser, profile, openAuthModal } = useAuth();
   const toast = useToast();
 
@@ -357,7 +367,74 @@ export function StoryCarousel({ onAddStory }: { onAddStory: () => void }) {
 
   return (
     <>
-      {/* Facebook-style story cards: tall previews in one swipeable row; tapping a card opens the full-screen viewer below */}
+      {variant === 'circles' ? (
+        /* Messenger stories: "Create Story" first, then everyone's stories as ringed circles (tap = full-screen viewer) */
+        <div className="flex items-start gap-3.5 overflow-x-auto overscroll-x-contain no-scrollbar -mx-4 px-4 pb-1">
+          <button type="button" onClick={onAddStory} className="flex flex-col items-center gap-1.5 shrink-0 w-[68px] group">
+            <span className="relative h-16 w-16 rounded-full bg-gradient-to-b from-sky-200 to-brand flex items-center justify-center shadow-md group-active:scale-95 transition-transform">
+              {storyTask && storyTask.status !== 'failed' && (
+                <svg className="absolute -inset-1 h-[72px] w-[72px] -rotate-90 pointer-events-none" viewBox="0 0 72 72" aria-hidden="true">
+                  <circle cx="36" cy="36" r="33" fill="none" strokeWidth="3" className={dark ? 'stroke-neutral-800' : 'stroke-neutral-200'} />
+                  <circle
+                    cx="36"
+                    cy="36"
+                    r="33"
+                    fill="none"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    className={storyTask.status === 'success' ? 'stroke-emerald-500' : 'stroke-brand'}
+                    strokeDasharray={2 * Math.PI * 33}
+                    strokeDashoffset={2 * Math.PI * 33 * (1 - storyTask.pct / 100)}
+                    style={{ transition: 'stroke-dashoffset 200ms linear' }}
+                  />
+                </svg>
+              )}
+              {storyTask?.status === 'success' ? (
+                <Check className="w-8 h-8 text-white" strokeWidth={3} />
+              ) : (
+                <Plus className="w-9 h-9 text-white" strokeWidth={3} />
+              )}
+            </span>
+            <span className={`text-[11px] font-medium leading-tight text-center ${dark ? 'text-neutral-200' : 'text-neutral-700'}`}>
+              {storyTask?.status === 'uploading' || storyTask?.status === 'processing'
+                ? `Uploading ${storyTask.pct}%`
+                : storyTask?.status === 'success'
+                ? 'Posted!'
+                : storyTask?.status === 'failed'
+                ? 'Failed'
+                : 'Create Story'}
+            </span>
+          </button>
+
+          {stories.map((story, idx) => {
+            const isViewed = viewedIds[story.id];
+            const mine = !!firebaseUser && story.authorId === firebaseUser.uid;
+            return (
+              <button
+                key={story.id}
+                type="button"
+                onClick={() => openStoryAt(idx)}
+                aria-label={`Open ${mine ? 'your' : `${story.authorName || story.authorUsername}'s`} story`}
+                className="flex flex-col items-center gap-1.5 shrink-0 w-[68px] group"
+              >
+                <span
+                  className={`h-16 w-16 rounded-full p-[3px] transition-transform group-active:scale-95 ${
+                    isViewed ? (dark ? 'bg-neutral-700' : 'bg-neutral-300') : 'bg-gradient-to-tr from-brand via-sky-400 to-blue-700'
+                  }`}
+                >
+                  <span className={`block h-full w-full rounded-full p-[2px] ${dark ? 'bg-neutral-950' : 'bg-white'}`}>
+                    <Avatar src={story.authorAvatar} name={story.authorName} size="lg" className="h-full! w-full!" />
+                  </span>
+                </span>
+                <span className={`text-[11px] font-medium leading-tight max-w-[68px] truncate ${dark ? 'text-neutral-200' : 'text-neutral-700'}`}>
+                  {mine ? 'Your Story' : (story.authorName || story.authorUsername || '').split(' ')[0]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+      /* Home feed: Facebook-style story cards (tall previews in one swipeable row; tap opens the full-screen viewer below) */
       <div className="flex items-stretch gap-2.5 overflow-x-auto snap-x overscroll-x-contain no-scrollbar -mx-4 px-4 pb-1">
         {/* Your Story / create card */}
         <button
@@ -470,6 +547,7 @@ export function StoryCarousel({ onAddStory }: { onAddStory: () => void }) {
         })}
       </div>
 
+      )}
       {/* Fullscreen Story Viewer */}
       {activeStory && activeIndex !== null && (
         <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center">

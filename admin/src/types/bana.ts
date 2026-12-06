@@ -963,7 +963,7 @@ export interface BanaEvent {
   updatedAt?: any;
 }
 
-export type ReactionType = 'like' | 'love' | 'haha' | 'wow' | 'sad' | 'angry';
+export type ReactionType = 'like' | 'love' | 'care' | 'haha' | 'wow' | 'sad' | 'angry';
 
 export interface BoostPackage {
   id: string;

@@ -155,25 +155,26 @@ export function ModalShell({
   closeLabel?: string;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4">
       <div
         className={`animate-modal-in w-full ${
           wide ? 'max-w-3xl' : 'max-w-xl'
-        } rounded-t-3xl sm:rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-2xl overflow-hidden flex flex-col max-h-[94vh] sm:max-h-[90vh]`}
+        } rounded-none sm:rounded-2xl sm:border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-2xl overflow-hidden flex flex-col h-[100dvh] sm:h-auto max-h-[100dvh] sm:max-h-[90vh]`}
       >
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-neutral-200 dark:border-neutral-800">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* Header stays pinned at the top (full-screen on phones, so it can never slide under the browser bar). */}
+        <div className="shrink-0 flex items-center justify-between gap-3 px-3 sm:px-5 pb-3 sm:pb-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] sm:pt-4 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {onBack && (
               <button
                 type="button"
                 onClick={onBack}
                 aria-label="Back"
-                className="h-10 w-10 -ml-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-900 flex items-center justify-center text-neutral-700 dark:text-neutral-300"
+                className="h-10 w-10 shrink-0 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-900 active:bg-neutral-200 flex items-center justify-center text-neutral-800 dark:text-neutral-200"
               >
-                <ArrowLeft className="w-5 h-5" />
+                <ArrowLeft className="w-6 h-6" />
               </button>
             )}
-            <div className="h-10 w-10 shrink-0 rounded-xl bg-brand text-white flex items-center justify-center">
+            <div className="hidden sm:flex h-10 w-10 shrink-0 rounded-xl bg-brand text-white items-center justify-center">
               <Icon className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -187,15 +188,17 @@ export function ModalShell({
               type="button"
               onClick={onClose}
               aria-label={closeLabel}
-              className="h-10 w-10 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-900 flex items-center justify-center text-neutral-700 dark:text-neutral-300"
+              className={`h-10 w-10 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-900 items-center justify-center text-neutral-700 dark:text-neutral-300 ${
+                onBack ? 'hidden sm:flex' : 'flex'
+              }`}
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
-        <div className="p-5 overflow-y-auto space-y-5 flex-1">{children}</div>
+        <div className="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-5 flex-1 min-h-0">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 px-5 py-4 pb-safe border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/50">
+          <div className="shrink-0 flex items-center justify-end gap-2.5 px-4 sm:px-5 py-3 sm:py-4 pb-safe border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/50">
             {footer}
           </div>
         )}

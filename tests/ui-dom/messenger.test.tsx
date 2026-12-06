@@ -22,6 +22,8 @@ vi.mock('@/src/contexts/CallContext', () => ({
 }));
 vi.mock('@/src/components/layout/AppShell', () => ({ AppShell: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@/src/components/messenger/GroupManageModal', () => ({ GroupManageModal: () => null }));
+vi.mock('@/src/components/feed/StoryCarousel', () => ({ StoryCarousel: () => null }));
+vi.mock('@/src/components/create/CreateModal', () => ({ CreateModal: () => null }));
 vi.mock('@/src/components/messenger/CallHistoryView', () => ({ CallHistoryView: () => null }));
 vi.mock('@/src/components/voice/VoiceRecorderAndPlayer', () => ({ VoicePlayer: () => null, VoiceRecorder: () => null }));
 vi.mock('@/src/components/common/ReportDialog', () => ({ ReportDialog: () => null }));

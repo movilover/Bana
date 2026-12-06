@@ -5,6 +5,7 @@ import {
   BellRing,
   DollarSign,
   FileText,
+  Hash,
   Flag,
   HardDrive,
   History,
@@ -64,6 +65,7 @@ import { AdminPaidVerificationSection } from '@/src/components/admin/AdminPaidVe
 import { AdminFriendSuggestionsSection } from '@/src/components/admin/AdminFriendSuggestionsSection';
 import { AdminSmartVideoSection } from '@/src/components/admin/AdminSmartVideoSection';
 import { AdminContentSection } from '@/src/components/admin/AdminContentSection';
+import { AdminHashtagsSection } from '@/src/components/admin/AdminHashtagsSection';
 import { AdminMessengerCallingSection } from '@/src/components/admin/AdminMessengerCallingSection';
 import { AdminCommunitiesSection, AdminMarketplaceSection } from '@/src/components/admin/AdminMarketCommunitySection';
 import {
@@ -128,6 +130,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { id: 'friend_suggestions', label: 'Friend Suggestions', icon: Users, group: 'People & Safety' },
   { id: 'smart_video', label: 'Smart Video Distribution', icon: BarChart3, group: 'People & Safety' },
   { id: 'content', label: 'Content & Reels', icon: FileText, group: 'People & Safety' },
+  { id: 'hashtags', label: 'Hashtags', icon: Hash, group: 'People & Safety' },
   { id: 'communities', label: 'Communities', icon: Users, group: 'People & Safety' },
   { id: 'reports', label: 'Reports & Safety', icon: Flag, group: 'People & Safety' },
   { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, group: 'Commerce & Money' },
@@ -1116,6 +1119,8 @@ export function AdminPage() {
                   onAskConfirm={askConfirm}
                 />
               )}
+
+              {activeMod === 'hashtags' && <AdminHashtagsSection />}
 
               {activeMod === 'storage_recovery' && (
                 <AdminStorageRecoverySection

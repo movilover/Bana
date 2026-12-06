@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { MidRollAd } from '@/src/components/ads/MidRollAd';
 import { TEXT_THEME_MAX_CHARS, getTextPostTheme, textPostFontClass } from '@/src/lib/textPostThemes';
 import { Link } from 'react-router-dom';
@@ -82,6 +82,15 @@ import { blockUser } from '@/src/lib/socialGraph';
 import { submitReport } from '@/src/lib/reports';
 import { recordVideoFeedback } from '@/src/lib/videoDistribution';
 import { detectNetworkSavingMode } from '@/src/lib/videoUtils';
+import {
+  claimFeedPlayback,
+  getFeedVideoFocusSnapshot,
+  removeFeedVideo,
+  reportFeedVideoVisibility,
+  shouldFeedVideoPlay,
+  subscribeFeedVideoFocus,
+} from '@/src/lib/feedVideoFocus';
+import { extractHashtags, normalizeHashtag } from '@/src/lib/hashtags';
 
 interface PostCardProps {
   post: BanaPost;
@@ -96,7 +105,8 @@ interface PostCardProps {
 }
 
 function renderFormattedText(text: string) {
-  const tokens = text.split(/(#[a-zA-Z0-9_]+|@[a-zA-Z0-9_.]+)/g);
+  // Hashtags may be in any language (Bangla vowel signs are combining marks, hence \p{M}).
+  const tokens = text.split(/(#[\p{L}\p{M}\p{N}_]+|@[a-zA-Z0-9_.]+)/gu);
   return tokens.map((part, idx) => {
     if (part.startsWith('#') && part.length > 1) {
       const q = encodeURIComponent(part.slice(1));
@@ -154,10 +164,22 @@ export function PostCard({
   useEffect(() => {
     const el = postVideoRef.current;
     if (!el || post.type !== 'video' || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([e]) => setVideoInView(e.isIntersecting && e.intersectionRatio >= 0.5), { threshold: [0, 0.5, 1] });
+    const io = new IntersectionObserver(
+      ([e]) => {
+        setVideoInView(e.isIntersecting && e.intersectionRatio >= 0.5);
+        reportFeedVideoVisibility(post.id, e.isIntersecting ? e.intersectionRatio : 0);
+      },
+      { threshold: [0, 0.25, 0.5, 0.65, 0.8, 1] }
+    );
     io.observe(el);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      removeFeedVideo(post.id);
+    };
   }, [post.type, post.id]);
+  // Only ONE feed video plays at a time: the most visible one (or the one the viewer started themselves).
+  const focusSnapshot = useSyncExternalStore(subscribeFeedVideoFocus, getFeedVideoFocusSnapshot, getFeedVideoFocusSnapshot);
+  const feedActive = shouldFeedVideoPlay(post.id, focusSnapshot);
   useVideoWatchTracker({
     video: { type: 'post', id: post.id, authorId: post.authorId, createdAt: post.createdAt },
     videoRef: postVideoRef,
@@ -172,8 +194,8 @@ export function PostCard({
   useEffect(() => {
     const el = postVideoRef.current;
     if (!el || post.type !== 'video') return;
-    if (videoInView) {
-      if (userPausedRef.current || detectNetworkSavingMode()) return;
+    if (videoInView && feedActive) {
+      if (userPausedRef.current || detectNetworkSavingMode() || document.hidden) return;
       if (!userUnmutedRef.current) el.muted = true; // browser autoplay policy requires muted
       try {
         const played = el.play?.();
@@ -188,7 +210,31 @@ export function PostCard({
     } else {
       userPausedRef.current = false;
     }
-  }, [videoInView, post.type, post.id, videoFallbackActive]);
+  }, [videoInView, feedActive, post.type, post.id, videoFallbackActive]);
+
+  // Pause when the tab/app goes to the background; resume the active video when it comes back.
+  useEffect(() => {
+    if (post.type !== 'video') return;
+    const onVis = () => {
+      const el = postVideoRef.current;
+      if (!el) return;
+      if (document.hidden) {
+        if (!el.paused) {
+          autoPausedRef.current = true;
+          el.pause?.();
+        }
+      } else if (videoInView && feedActive && !userPausedRef.current && !detectNetworkSavingMode()) {
+        try {
+          const played = el.play?.();
+          if (played && typeof played.catch === 'function') played.catch(() => {});
+        } catch {
+          /* blocked */
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [post.type, videoInView, feedActive]);
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [replyingTo, setReplyingTo] = useState<BanaComment | null>(null);
@@ -216,6 +262,10 @@ export function PostCard({
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState(post.content);
   const [currentContent, setCurrentContent] = useState(post.content);
+
+  // Tags already written inside the text are clickable there; only show chips for the rest (no duplicates).
+  const inlineTags = extractHashtags(currentContent || '', 50);
+  const hashtagChips = (post.hashtags || []).filter((t) => !inlineTags.includes(normalizeHashtag(t)));
   const [pollOptions, setPollOptions] = useState(post.pollOptions || []);
   const [votedOption, setVotedOption] = useState<string | null>(
     firebaseUser && post.pollVoters ? post.pollVoters[firebaseUser.uid] || null : null
@@ -906,9 +956,9 @@ export function PostCard({
           )
         )}
 
-        {post.hashtags && post.hashtags.length > 0 && (
+        {hashtagChips.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-xs text-brand dark:text-blue-400 font-medium">
-            {post.hashtags.map((tag) => (
+            {hashtagChips.map((tag) => (
               <Link key={tag} to={`/discover?q=${encodeURIComponent(tag)}`} className="hover:underline">
                 #{tag}
               </Link>
@@ -996,6 +1046,7 @@ export function PostCard({
                 }}
                 onPlay={() => {
                   userPausedRef.current = false;
+                  claimFeedPlayback(post.id);
                 }}
                 onVolumeChange={() => {
                   const v = postVideoRef.current;

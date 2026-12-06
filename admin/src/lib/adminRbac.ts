@@ -9,6 +9,7 @@ export type AdminModuleId =
   | 'friend_suggestions'
   | 'smart_video'
   | 'content'
+  | 'hashtags'
   | 'storage_recovery'
   | 'messenger_calling'
   | 'api_management'
@@ -67,6 +68,7 @@ export const ADMIN_ROLE_DEFINITIONS: Record<AdminRoleType, AdminRoleDefinition> 
       'users',
       'verifications',
       'content',
+      'hashtags',
       'storage_recovery',
       'messenger_calling',
       'api_management',
@@ -117,6 +119,7 @@ export const ADMIN_ROLE_DEFINITIONS: Record<AdminRoleType, AdminRoleDefinition> 
       'users',
       'verifications',
       'content',
+      'hashtags',
       'storage_recovery',
       'messenger_calling',
       'api_management',
@@ -160,6 +163,7 @@ export const ADMIN_ROLE_DEFINITIONS: Record<AdminRoleType, AdminRoleDefinition> 
       'users',
       'verifications',
       'content',
+      'hashtags',
       'messenger_calling',
       'marketplace',
       'communities',
@@ -209,7 +213,7 @@ export const ADMIN_ROLE_DEFINITIONS: Record<AdminRoleType, AdminRoleDefinition> 
     role: 'content_manager',
     label: 'Content Manager',
     summary: 'Manages posts, reels, comments, communities and content-related ad/creative review. No finance, user-standing or settings access.',
-    modules: ['overview', 'alerts', 'content', 'communities', 'ads', 'reports', 'audit_logs'],
+    modules: ['overview', 'alerts', 'content', 'hashtags', 'communities', 'ads', 'reports', 'audit_logs'],
     actions: ['moderate_content', 'manage_communities', 'manage_ads'],
   },
   support_manager: {
