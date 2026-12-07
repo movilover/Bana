@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LiveVerifiedBadge } from '@/src/components/common/LiveVerifiedBadge';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   Search,
   Send,
@@ -70,7 +70,8 @@ import { createSocialNotification } from '@/src/lib/socialGraph';
 import { realtimeSocket } from '@/src/lib/calling/realtimeClient';
 import { AppShell } from '@/src/components/layout/AppShell';
 import { Avatar } from '@/src/components/common/Avatar';
-import { BanaLogo } from '@/src/components/common/BanaLogo';
+import { planLeaveChat, planOpenChat } from '@/src/lib/messengerNav';
+import { BanaBrandLockup } from '@/src/components/common/BanaBrand';
 import { StoryCarousel } from '@/src/components/feed/StoryCarousel';
 import { CreateModal } from '@/src/components/create/CreateModal';
 import { CommentSkeleton, ErrorNotice } from '@/src/components/common/Skeletons';
@@ -127,6 +128,21 @@ function getCreatedMs(val: any): number {
 
 export function MessengerPage() {
   const { conversationId } = useParams();
+  const location = useLocation();
+
+  // ── Back navigation (kept deliberately flat) ─────────────────────────────────────────────────────────
+  // List → chat adds exactly ONE history entry, tagged fromList. Leaving the chat goes back to that same list
+  // entry (no new entries), so Back from a chat = the list, and one more Back = the page before Messenger.
+  // If a chat was opened from somewhere else (profile, notification), "back to list" replaces the chat entry
+  // instead of pushing another one, so nothing piles up.
+  const openConversation = (id: string) => {
+    const plan = planOpenChat(Boolean(conversationId));
+    navigate(`/messages/${id}`, { state: plan.state, replace: plan.replace });
+  };
+  const goToList = () => {
+    if (planLeaveChat(location.state) === 'history-back') navigate(-1);
+    else navigate('/messages', { replace: true });
+  };
   const navigate = useNavigate();
   const { firebaseUser, profile, settings, platformSettings, updateLocalSettings, adminRole } = useAuth();
   const { resolvedMessengerTheme, messengerTheme } = useTheme();
@@ -581,7 +597,7 @@ export function MessengerPage() {
       if (existing) {
         setNewChatOpen(false);
         setSelectedUids([]);
-        navigate(`/messages/${existing.id}`);
+        openConversation(existing.id);
         return;
       }
 
@@ -622,7 +638,7 @@ export function MessengerPage() {
       setSelectedUids([]);
       setGroupName('');
       setGroupDescription('');
-      navigate(`/messages/${convRef.id}`);
+      openConversation(convRef.id);
       return;
     }
 
@@ -665,7 +681,7 @@ export function MessengerPage() {
     setSelectedUids([]);
     setGroupName('');
     setGroupDescription('');
-    navigate(`/messages/${convRef.id}`);
+    openConversation(convRef.id);
   };
 
   const sendTypingPing = () => {
@@ -1060,22 +1076,21 @@ export function MessengerPage() {
                   title="BANA"
                   className="flex items-center gap-2.5 min-w-0"
                 >
-                  <BanaLogo compact />
-                  <h1 className="font-display font-extrabold text-[26px] leading-none tracking-tight">BANA</h1>
+                  <h1 className="m-0">
+                    <BanaBrandLockup />
+                  </h1>
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 relative shrink-0">
+              <div className="flex items-center gap-2 relative shrink-0">
                 <button
                   type="button"
                   onClick={() => toggleMessengerTheme()}
                   title={`Messenger theme: ${messengerTheme}`}
                   aria-label="Toggle Messenger light or dark theme"
-                  className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors ${
-                    isDarkChat ? 'hover:bg-neutral-900' : 'hover:bg-neutral-100'
-                  }`}
+                  className={`h-9 w-9 rounded-full flex items-center justify-center transition-colors ${isDarkChat ? 'bg-neutral-900 text-neutral-100 hover:bg-neutral-800' : 'bg-neutral-100 text-neutral-900 hover:bg-neutral-200'}`}
                 >
-                  {isDarkChat ? <Sun className="w-[22px] h-[22px]" /> : <Moon className="w-[22px] h-[22px]" />}
+                  {isDarkChat ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
                 </button>
 
                 <button
@@ -1083,26 +1098,9 @@ export function MessengerPage() {
                   onClick={() => setAppearanceOpen((v) => !v)}
                   title="Messenger appearance & privacy"
                   aria-label="Messenger customization settings"
-                  className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors ${
-                    isDarkChat ? 'hover:bg-neutral-900' : 'hover:bg-neutral-100'
-                  }`}
+                  className={`h-9 w-9 rounded-full flex items-center justify-center transition-colors ${isDarkChat ? 'bg-neutral-900 text-neutral-100 hover:bg-neutral-800' : 'bg-neutral-100 text-neutral-900 hover:bg-neutral-200'}`}
                 >
-                  <Settings className="w-[22px] h-[22px]" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    searchInputRef.current?.focus();
-                    searchInputRef.current?.scrollIntoView?.({ block: 'nearest' });
-                  }}
-                  aria-label="Search conversations"
-                  title="Search"
-                  className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors ${
-                    isDarkChat ? 'hover:bg-neutral-900' : 'hover:bg-neutral-100'
-                  }`}
-                >
-                  <Search className="w-[22px] h-[22px]" />
+                  <Settings className="w-[18px] h-[18px]" />
                 </button>
 
                 <button
@@ -1110,11 +1108,11 @@ export function MessengerPage() {
                   onClick={() => setNewChatOpen(true)}
                   aria-label="New conversation or group"
                   title="New chat or group"
-                  className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors ${
-                    isDarkChat ? 'hover:bg-neutral-900' : 'hover:bg-neutral-100'
+                  className={`h-9 w-9 rounded-full flex items-center justify-center transition-colors active:scale-95 ${
+                    isDarkChat ? 'bg-white text-neutral-950 hover:bg-neutral-200' : 'bg-neutral-950 text-white hover:bg-neutral-800'
                   }`}
                 >
-                  <SquarePen className="w-[22px] h-[22px]" />
+                  <Plus className="w-[18px] h-[18px]" strokeWidth={2.6} />
                 </button>
 
                 {appearanceOpen && (
@@ -1232,7 +1230,7 @@ export function MessengerPage() {
             </div>
 
             <div className="relative">
-              <Search className="w-[18px] h-[18px] text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 ref={searchInputRef}
                 type="search"
@@ -1240,7 +1238,7 @@ export function MessengerPage() {
                 onChange={(e) => setConvSearch(e.target.value)}
                 placeholder="Search people, groups, chats..."
                 aria-label="Search conversations"
-                className={`w-full h-11 pl-11 pr-4 rounded-2xl border-0 text-[15px] outline-none transition-colors placeholder:text-neutral-400 focus:ring-2 focus:ring-brand/40 ${
+                className={`w-full h-10 pl-10 pr-4 rounded-2xl border-0 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:ring-2 focus:ring-neutral-400/40 ${
                   isDarkChat ? 'bg-neutral-900 text-white' : 'bg-[#F0F2F5] text-neutral-950'
                 }`}
               />
@@ -1272,15 +1270,17 @@ export function MessengerPage() {
                       setShowArchived(false);
                       setTab(t.id);
                     }}
-                    className={`relative shrink-0 h-10 px-3 max-[380px]:px-2.5 rounded-full text-[13px] max-[380px]:text-[12px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
+                    className={`relative shrink-0 h-9 px-3 max-[380px]:px-2.5 rounded-full text-[13px] max-[380px]:text-[12px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
                       selected
-                        ? 'bg-brand text-white shadow-sm'
+                        ? isDarkChat
+                          ? 'bg-white text-neutral-950'
+                          : 'bg-neutral-950 text-white'
                         : isDarkChat
                         ? 'bg-neutral-900 text-neutral-200 hover:bg-neutral-800'
-                        : 'bg-[#EEF2F8] text-neutral-700 hover:bg-[#E3E9F2]'
+                        : 'bg-neutral-100 text-neutral-800 hover:bg-neutral-200'
                     }`}
                   >
-                    {t.dot ? <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true" /> : Icon ? <Icon className="w-[17px] h-[17px]" /> : null}
+                    {t.dot ? <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true" /> : Icon ? <Icon className="w-4 h-4" /> : null}
                     {t.label}
                     {t.badge > 0 && (
                       <span
@@ -1338,7 +1338,7 @@ export function MessengerPage() {
 
           <div className="flex-1 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-900">
             {tab === 'calls' && !showArchived ? (
-              <CallHistoryView onSelectConversation={(cid) => navigate(`/messages/${cid}`)} />
+              <CallHistoryView onSelectConversation={(cid) => openConversation(cid)} />
             ) : convError && conversations.length === 0 ? (
               <div className="p-4">
                 <ErrorNotice message={convError} onRetry={() => setConvReload((n) => n + 1)} />
@@ -1373,7 +1373,7 @@ export function MessengerPage() {
                     <button
                       key={c.id}
                       type="button"
-                      onClick={() => navigate(`/messages/${c.id}`)}
+                      onClick={() => openConversation(c.id)}
                       className={`w-full px-4 py-3 flex items-center gap-3.5 text-left transition-colors ${
                         active
                           ? isDarkChat
@@ -1462,7 +1462,7 @@ export function MessengerPage() {
                 <div className="flex items-center gap-3 min-w-0">
                   <button
                     type="button"
-                    onClick={() => navigate('/messages')}
+                    onClick={goToList}
                     aria-label="Back to conversations"
                     className="md:hidden h-9 w-9 rounded-full flex items-center justify-center hover:bg-neutral-100 dark:hover:bg-neutral-900"
                   >
@@ -1471,7 +1471,7 @@ export function MessengerPage() {
                   <div
                     onClick={() => {
                       if (activeConv.isGroup) setGroupModalOpen(true);
-                      else if (activeInfo.username) navigate(`/profile/${activeInfo.username}`);
+                      else if (activeInfo.username) navigate(`/profile/${activeInfo.username}`, { replace: true });
                     }}
                     className="relative cursor-pointer shrink-0"
                   >
@@ -1599,7 +1599,7 @@ export function MessengerPage() {
                             archivedBy: archived ? arrayRemove(firebaseUser.uid) : arrayUnion(firebaseUser.uid),
                           });
                           setMenuOpen(false);
-                          navigate('/messages');
+                          goToList();
                         }}
                         className="w-full px-3.5 py-2 text-left flex items-center gap-2 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                       >
@@ -1679,7 +1679,7 @@ export function MessengerPage() {
                             await updateDoc(doc(db, 'conversations', activeConv.id), {
                               archivedBy: arrayUnion(firebaseUser.uid),
                             });
-                            navigate('/messages');
+                            goToList();
                           },
                         })
                       }
@@ -1704,7 +1704,7 @@ export function MessengerPage() {
                               await updateDoc(doc(db, 'conversations', activeConv.id), {
                                 archivedBy: arrayUnion(firebaseUser.uid),
                               });
-                              navigate('/messages');
+                              goToList();
                             },
                           })
                         }
@@ -2422,7 +2422,7 @@ export function MessengerPage() {
         isOpen={groupModalOpen}
         conversation={activeConv}
         onClose={() => setGroupModalOpen(false)}
-        onLeftGroup={() => navigate('/messages')}
+        onLeftGroup={() => goToList()}
       />
 
       {/* New Chat / Group Modal */}

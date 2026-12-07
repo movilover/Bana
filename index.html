@@ -26,25 +26,120 @@
     })();
   </script>
     <style>
-      /* Static boot screen: shown instantly, replaced by React as soon as the app mounts (no blank flash, no layout jump). */
-      .bana-boot{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#fff;color:#172033;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
-      html.dark .bana-boot{background:#0a0a0a;color:#fafafa}
-      html.dark .bana-boot__logo{background:#4C8DFF;color:#fff}
-      .bana-boot__logo{width:64px;height:64px;border-radius:16px;background:#0866FF;color:#fff;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700}
-      .bana-boot__ring{width:26px;height:26px;border-radius:50%;border:3px solid rgba(120,120,120,.25);border-top-color:#0866FF;animation:bana-spin .8s linear infinite}
-      .bana-boot__text{font-size:13px;letter-spacing:.04em;opacity:.65}
-      @keyframes bana-spin{to{transform:rotate(360deg)}}
-      @media (prefers-reduced-motion:reduce){.bana-boot__ring{animation-duration:2.4s}}
+      /* Boot screen: white, light and premium. It sits OUTSIDE #root so React never flashes over it; the real loading
+         progress (files downloaded, app mounted, sign-in state known, first page ready) drives the bar. */
+      #bana-boot{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;color:#0a0a0a;font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;background:radial-gradient(120% 55% at 0% 0%,#eef0f8 0,rgba(238,240,248,0) 58%),radial-gradient(110% 50% at 100% 100%,#e9ecf6 0,rgba(233,236,246,0) 62%),#fff;transition:opacity .22s ease,visibility .22s}
+      html.dark #bana-boot{color:#fafafa;background:radial-gradient(120% 55% at 0% 0%,#15171f 0,rgba(21,23,31,0) 58%),#0a0a0a}
+      #bana-boot.bb-done{opacity:0;visibility:hidden}
+      .bb-brand{display:flex;align-items:center;gap:14px;animation:bb-in .55s cubic-bezier(.2,.8,.2,1) both}
+      .bb-mark{width:58px;height:58px;filter:drop-shadow(0 6px 14px rgba(10,10,10,.10))}
+      .bb-sep{width:1px;height:46px;background:currentColor;opacity:.25}
+      .bb-word{height:50px;width:auto;color:inherit;overflow:visible}
+      .bb-load{margin-top:38px;font-size:15px;font-weight:500;letter-spacing:.01em;display:flex;gap:8px;align-items:baseline;animation:bb-in .55s .08s cubic-bezier(.2,.8,.2,1) both}
+      .bb-pct{font-variant-numeric:tabular-nums;opacity:.55;font-size:13px}
+      .bb-bar{width:min(240px,62vw);height:6px;margin-top:12px;border-radius:99px;background:rgba(10,10,10,.12);overflow:hidden;animation:bb-in .55s .12s cubic-bezier(.2,.8,.2,1) both}
+      html.dark .bb-bar{background:rgba(255,255,255,.16)}
+      .bb-bar i{display:block;height:100%;width:0;border-radius:99px;background:#0a0a0a;transition:width .22s ease-out}
+      html.dark .bb-bar i{background:#fff}
+      .bb-slow{margin-top:14px;font-size:12px;opacity:0;transition:opacity .3s;text-align:center;max-width:260px}
+      .bb-slow.on{opacity:.6}
+      @keyframes bb-in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+      @media (prefers-reduced-motion:reduce){.bb-brand,.bb-load,.bb-bar{animation:none}.bb-bar i,#bana-boot{transition:none}}
     </style>
 </head>
   <body class="bg-white text-neutral-950 antialiased selection:bg-indigo-600 selection:text-white dark:bg-neutral-950 dark:text-neutral-50">
-    <div id="root">
-      <div class="bana-boot" role="status" aria-label="Loading BANA">
-        <div class="bana-boot__logo" aria-hidden="true">B</div>
-        <div class="bana-boot__ring" aria-hidden="true"></div>
-        <div class="bana-boot__text">BANA</div>
+    <div id="root"></div>
+    <div id="bana-boot" role="status" aria-live="polite" aria-label="Loading BANA">
+      <div class="bb-brand">
+        <svg class="bb-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="1" y="1" width="46" height="46" rx="12" fill="#fff" stroke="#0a0a0a" stroke-opacity=".12" stroke-width="1.5"/><path d="M16 7.25V41.75M16 11H27A7 7 0 0 1 27 25H16M16 25H29A6.5 6.5 0 0 1 29 38H16" fill="none" stroke="#0a0a0a" stroke-width="7.5" stroke-linejoin="round"/></svg>
+        <span class="bb-sep" aria-hidden="true"></span>
+        <svg class="bb-word" viewBox="-6 -6 372 160" aria-hidden="true" focusable="false">
+          <defs>
+            <clipPath id="bbc"><rect x="-40" y="4" width="440" height="110"/></clipPath>
+            <filter id="bbs" filterUnits="userSpaceOnUse" x="-30" y="-30" width="430" height="210" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="4" result="edge"/>
+              <feDisplacementMap in="SourceGraphic" in2="edge" scale="5" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+              <feMorphology in="SourceAlpha" operator="dilate" radius="8" result="halo"/>
+              <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="1" seed="11" result="grain"/>
+              <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -8.4" result="dots"/>
+              <feComposite in="dots" in2="halo" operator="in" result="haloDots"/>
+              <feFlood flood-color="currentColor" result="ink"/>
+              <feComposite in="ink" in2="haloDots" operator="in" result="speckle"/>
+              <feMerge><feMergeNode in="speckle"/><feMergeNode in="rough"/></feMerge>
+            </filter>
+          </defs>
+          <g filter="url(#bbs)" fill="none" stroke="currentColor">
+            <g clip-path="url(#bbc)"><path d="M13 -10V130M13 14H40A23 23 0 0 1 40 60H13M13 60H44A22 22 0 0 1 44 104H13M90.75 130L132 14L173.25 130M114 78H150M196 -10V130M246 -10V130M196 14L246 104M260.75 130L302 14L343.25 130M284 78H320" stroke-width="21" stroke-linejoin="miter" stroke-miterlimit="3"/></g>
+            <g stroke-linecap="round"><path d="M30 108V132" stroke-width="7"/><path d="M160 108V126" stroke-width="6"/><path d="M198 108V138" stroke-width="7"/><path d="M330 108V148" stroke-width="7"/></g>
+            <g fill="currentColor" stroke="none"><circle cx="30" cy="134" r="4.6"/><circle cx="160" cy="128" r="4"/><circle cx="198" cy="140" r="4.6"/><circle cx="330" cy="150" r="4.6"/></g>
+          </g>
+        </svg>
       </div>
+      <div class="bb-load"><span>Loading...</span><span class="bb-pct" id="bb-pct">0%</span></div>
+      <div class="bb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bb-bar"><i id="bb-fill"></i></div>
+      <div class="bb-slow" id="bb-slow">Still loading. Please check your internet connection.</div>
     </div>
+    <script>
+    // Real loading progress. Nothing here is a timer or a guess:
+    //   0 → 60%  every script / stylesheet the page needs, counted as each one finishes downloading
+    //   72%      the app code has run and React has mounted
+    //   88%      sign-in state is known
+    //   100%     the first page has actually rendered, then the screen fades out (no extra delay)
+    (function () {
+      var boot = document.getElementById('bana-boot');
+      if (!boot) return;
+      var fill = document.getElementById('bb-fill'), pctEl = document.getElementById('bb-pct'), bar = document.getElementById('bb-bar'), slow = document.getElementById('bb-slow');
+      var cur = 0, finished = false, poll = null, slowTimer = null;
+      function set(n) {
+        if (finished) return;
+        n = Math.max(cur, Math.min(99, Math.round(n)));
+        if (n === cur) return;
+        cur = n;
+        fill.style.width = n + '%';
+        pctEl.textContent = n + '%';
+        bar.setAttribute('aria-valuenow', String(n));
+      }
+      var urls = [];
+      var els = document.querySelectorAll('script[type="module"][src],link[rel="modulepreload"][href],link[rel="stylesheet"][href]');
+      for (var i = 0; i < els.length; i++) {
+        var u = els[i].src || els[i].href;
+        if (u && u.indexOf('fonts.googleapis.com') < 0 && urls.indexOf(u) < 0) urls.push(u);
+      }
+      function resourcesDone() {
+        if (!urls.length) return 1;
+        var done = 0;
+        for (var k = 0; k < urls.length; k++) {
+          var e = performance.getEntriesByName(urls[k]);
+          for (var j = 0; j < e.length; j++) { if (e[j].responseEnd > 0) { done++; break; } }
+        }
+        return done / urls.length;
+      }
+      function tick() { set(resourcesDone() * 60); if (resourcesDone() >= 1 && poll) { clearInterval(poll); poll = null; } }
+      try {
+        poll = setInterval(tick, 80);
+        if ('PerformanceObserver' in window) new PerformanceObserver(tick).observe({ type: 'resource', buffered: true });
+      } catch (e) {}
+      tick();
+      slowTimer = setTimeout(function () { if (!finished) slow.className = 'bb-slow on'; }, 15000);
+      function finish() {
+        if (finished) return;
+        set(99); fill.style.width = '100%'; pctEl.textContent = '100%'; bar.setAttribute('aria-valuenow', '100');
+        finished = true;
+        if (poll) clearInterval(poll);
+        clearTimeout(slowTimer);
+        boot.className = 'bb-done';
+        setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); }, 320);
+      }
+      window.__banaBoot = {
+        stage: function (name) {
+          if (name === 'mounted') set(72);
+          else if (name === 'auth') set(88);
+          else if (name === 'ready') finish();
+        },
+        progress: function () { return cur; },
+      };
+    })();
+    </script>
     <noscript>BANA needs JavaScript enabled to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,6 +1,8 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { bootStage } from '@/src/lib/bootProgress';
 import { ConnectivityBanner } from '@/src/components/common/ConnectivityBanner';
 import { UploadStatusDock } from '@/src/components/common/UploadStatusDock';
+import { UploadSuccessHost } from '@/src/components/common/UploadSuccessPopup';
 import { BrandedLoader } from '@/src/components/common/Skeletons';
 import { BanaLogo } from '@/src/components/common/BanaLogo';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
@@ -93,6 +95,27 @@ function RouteFallback() {
   );
 }
 
+/** Real loading milestones for the boot screen (see index.html): app mounted, sign-in known, first page rendered. */
+function BootSignals() {
+  const { loading } = useAuth();
+  useEffect(() => {
+    bootStage('mounted');
+  }, []);
+  useEffect(() => {
+    if (!loading) bootStage('auth');
+  }, [loading]);
+  return null;
+}
+
+/** Rendered inside <Suspense>, so it only mounts once the first lazy page has actually loaded and rendered. */
+function BootReady() {
+  const { loading } = useAuth();
+  useEffect(() => {
+    if (!loading) bootStage('ready');
+  }, [loading]);
+  return null;
+}
+
 function GlobalAuthModal() {
   const { authModalOpen, authModalReason, authModalTab, closeAuthModal } = useAuth();
   return (
@@ -164,7 +187,10 @@ export default function App() {
               <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
                 <ConnectivityBanner />
                 <UploadStatusDock />
+                <UploadSuccessHost />
+                <BootSignals />
                 <Suspense fallback={<RouteFallback />}>
+                  <BootReady />
                   <Routes>
                     <Route path="/" element={<Navigate to="/discover" replace />} />
                     <Route path="/discover" element={<DiscoverPage />} />

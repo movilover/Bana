@@ -70,7 +70,37 @@ export function onUploadCompleted(cb: CompletionListener): () => void {
   return () => completionListeners.delete(cb);
 }
 
-export function completeUploadTask(id: string) {
+type SuccessListener = (info: { kind: UploadTaskKind }) => void;
+const successListeners = new Set<SuccessListener>();
+
+/** Uploads of these kinds take the person back to the Home page once they are confirmed. */
+export const AUTO_HOME_KINDS: ReadonlyArray<UploadTaskKind> = ['post', 'photo', 'video'];
+
+export const UPLOAD_SUCCESS_TEXT: Record<UploadTaskKind, { title: string; sub: string }> = {
+  post: { title: 'Post Published Successfully!', sub: 'It is now live on BANA.' },
+  photo: { title: 'Photo Uploaded Successfully!', sub: 'It is now live on BANA.' },
+  video: { title: 'Video Uploaded Successfully!', sub: 'It is now live on BANA.' },
+  reel: { title: 'Reel Published Successfully!', sub: 'It is now live in Reels.' },
+  story: { title: 'Story Posted Successfully!', sub: 'Visible for 24 hours.' },
+};
+
+/** The success popup / "go Home" handler listens here. Only fired for confirmed, non-draft publishes. */
+export function onUploadSuccessAnnounced(cb: SuccessListener): () => void {
+  successListeners.add(cb);
+  return () => successListeners.delete(cb);
+}
+
+export function announceUploadSuccess(kind: UploadTaskKind) {
+  successListeners.forEach((cb) => {
+    try {
+      cb({ kind });
+    } catch {
+      /* a listener must never break an upload */
+    }
+  });
+}
+
+export function completeUploadTask(id: string, opts: { announce?: boolean } = {}) {
   const done = tasks.find((t) => t.id === id);
   updateUploadTask(id, { status: 'success', pct: 100, error: undefined });
   if (done) {
@@ -83,7 +113,9 @@ export function completeUploadTask(id: string) {
       }
     });
   }
-  window.setTimeout(() => dismissUploadTask(id), 4000);
+  if (opts.announce && done) announceUploadSuccess(done.kind);
+  // When the success popup takes over, the progress card only needs to stay long enough to show 100%.
+  window.setTimeout(() => dismissUploadTask(id), opts.announce ? 900 : 4000);
 }
 
 export function failUploadTask(id: string, error: string, opts: { retryable?: boolean } = {}) {

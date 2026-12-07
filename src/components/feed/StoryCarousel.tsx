@@ -369,11 +369,15 @@ export function StoryCarousel({
     <>
       {variant === 'circles' ? (
         /* Messenger stories: "Create Story" first, then everyone's stories as ringed circles (tap = full-screen viewer) */
-        <div className="flex items-start gap-3.5 overflow-x-auto overscroll-x-contain no-scrollbar -mx-4 px-4 pb-1">
-          <button type="button" onClick={onAddStory} className="flex flex-col items-center gap-1.5 shrink-0 w-[68px] group">
-            <span className="relative h-16 w-16 rounded-full bg-gradient-to-b from-sky-200 to-brand flex items-center justify-center shadow-md group-active:scale-95 transition-transform">
+        <div className="flex items-start gap-3 overflow-x-auto overscroll-x-contain no-scrollbar -mx-4 px-4 pb-1">
+          <button type="button" onClick={onAddStory} className="flex flex-col items-center gap-1.5 shrink-0 w-[60px] group">
+            <span
+              className={`relative h-14 w-14 rounded-full flex items-center justify-center group-active:scale-95 transition-transform ${
+                dark ? 'bg-neutral-800 text-white' : 'bg-neutral-100 text-neutral-950 border border-neutral-200'
+              }`}
+            >
               {storyTask && storyTask.status !== 'failed' && (
-                <svg className="absolute -inset-1 h-[72px] w-[72px] -rotate-90 pointer-events-none" viewBox="0 0 72 72" aria-hidden="true">
+                <svg className="absolute -inset-1 h-[64px] w-[64px] -rotate-90 pointer-events-none" viewBox="0 0 72 72" aria-hidden="true">
                   <circle cx="36" cy="36" r="33" fill="none" strokeWidth="3" className={dark ? 'stroke-neutral-800' : 'stroke-neutral-200'} />
                   <circle
                     cx="36"
@@ -390,12 +394,12 @@ export function StoryCarousel({
                 </svg>
               )}
               {storyTask?.status === 'success' ? (
-                <Check className="w-8 h-8 text-white" strokeWidth={3} />
+                <Check className="w-6 h-6 text-emerald-500" strokeWidth={3} />
               ) : (
-                <Plus className="w-9 h-9 text-white" strokeWidth={3} />
+                <Plus className="w-6 h-6" strokeWidth={2.4} />
               )}
             </span>
-            <span className={`text-[11px] font-medium leading-tight text-center ${dark ? 'text-neutral-200' : 'text-neutral-700'}`}>
+            <span className={`text-[11px] font-medium leading-tight text-center ${dark ? 'text-neutral-300' : 'text-neutral-700'}`}>
               {storyTask?.status === 'uploading' || storyTask?.status === 'processing'
                 ? `Uploading ${storyTask.pct}%`
                 : storyTask?.status === 'success'
@@ -415,10 +419,10 @@ export function StoryCarousel({
                 type="button"
                 onClick={() => openStoryAt(idx)}
                 aria-label={`Open ${mine ? 'your' : `${story.authorName || story.authorUsername}'s`} story`}
-                className="flex flex-col items-center gap-1.5 shrink-0 w-[68px] group"
+                className="flex flex-col items-center gap-1.5 shrink-0 w-[60px] group"
               >
                 <span
-                  className={`h-16 w-16 rounded-full p-[3px] transition-transform group-active:scale-95 ${
+                  className={`h-14 w-14 rounded-full p-[2.5px] transition-transform group-active:scale-95 ${
                     isViewed ? (dark ? 'bg-neutral-700' : 'bg-neutral-300') : 'bg-gradient-to-tr from-brand via-sky-400 to-blue-700'
                   }`}
                 >
@@ -426,7 +430,7 @@ export function StoryCarousel({
                     <Avatar src={story.authorAvatar} name={story.authorName} size="lg" className="h-full! w-full!" />
                   </span>
                 </span>
-                <span className={`text-[11px] font-medium leading-tight max-w-[68px] truncate ${dark ? 'text-neutral-200' : 'text-neutral-700'}`}>
+                <span className={`text-[11px] font-medium leading-tight max-w-[60px] truncate ${dark ? 'text-neutral-300' : 'text-neutral-700'}`}>
                   {mine ? 'Your Story' : (story.authorName || story.authorUsername || '').split(' ')[0]}
                 </span>
               </button>

@@ -109,6 +109,76 @@ function RemotePeerTile({
   );
 }
 
+/** Round call control: small, calm, with a label underneath. */
+function CallButton({
+  label,
+  onClick,
+  children,
+  active = false,
+  tone = 'glass',
+  size = 'md',
+  ariaLabel,
+  title,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+  active?: boolean;
+  tone?: 'glass' | 'danger' | 'success';
+  size?: 'md' | 'lg';
+  ariaLabel?: string;
+  title?: string;
+}) {
+  const dim = size === 'lg' ? 'h-14 w-14' : 'h-12 w-12';
+  const color =
+    tone === 'danger'
+      ? 'bg-red-500 hover:bg-red-600 text-white'
+      : tone === 'success'
+      ? 'bg-emerald-500 hover:bg-emerald-600 text-white'
+      : active
+      ? 'bg-white text-neutral-900'
+      : 'bg-white/12 hover:bg-white/20 text-white';
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={ariaLabel || label}
+        title={title || label}
+        className={`${dim} rounded-full flex items-center justify-center transition-colors active:scale-95 ${color}`}
+      >
+        {children}
+      </button>
+      <span className="text-[11px] font-medium text-white/75">{label}</span>
+    </div>
+  );
+}
+
+/** Calm dark backdrop with a very soft glow (and a faint blurred copy of the profile picture). */
+function CallBackdrop({ avatar }: { avatar?: string }) {
+  return (
+    <>
+      <div className="absolute inset-0 bg-[#0a0e18]" aria-hidden="true" />
+      {avatar && (
+        <img
+          src={avatar}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover opacity-25 blur-3xl scale-125"
+        />
+      )}
+      <div
+        className="absolute inset-0"
+        style={{ background: 'radial-gradient(70% 45% at 50% 28%, rgba(150,165,215,0.22), rgba(10,14,24,0) 70%), linear-gradient(180deg, rgba(10,14,24,0.35), rgba(8,11,19,0.92))' }}
+        aria-hidden="true"
+      />
+    </>
+  );
+}
+
+const canShareScreen = () =>
+  typeof navigator !== 'undefined' && !!navigator.mediaDevices && typeof (navigator.mediaDevices as any).getDisplayMedia === 'function';
+
 export function GlobalCallOverlay() {
   const { firebaseUser, profile } = useAuth();
   const {
@@ -214,65 +284,97 @@ export function GlobalCallOverlay() {
     return { text: `Excellent${rttText}`, cls: 'text-emerald-400' };
   })();
 
+  const isVideoCall = activeCall?.callType === 'video' || isScreenSharing;
+  const outgoing = Boolean(activeCall && activeCall.callerId === firebaseUser.uid);
+  const connected = activeCall?.status === 'connected';
+  const statusText = activeCall
+    ? connected
+      ? 'Connected'
+      : activeCall.status === 'reconnecting'
+      ? 'Reconnecting...'
+      : activeCall.status === 'calling' && outgoing
+      ? 'Ringing...'
+      : 'Connecting...'
+    : 'Call ended';
+
+  // Speaker: cycles through the real audio outputs the browser exposes (only offered when there is a choice).
+  const cycleSpeaker = () => {
+    const ids = ['', ...audioOutputs.map((d) => d.deviceId)];
+    const at = Math.max(0, ids.indexOf(selectedOutputId));
+    selectAudioOutput(ids[(at + 1) % ids.length]);
+  };
+  const speakerLabel = selectedOutputId
+    ? audioOutputs.find((d) => d.deviceId === selectedOutputId)?.label || 'Speaker'
+    : 'Default speaker';
+
+  const controls = (activeCall || activeGroupCall) && (
+    <div className="flex flex-wrap items-start justify-center gap-5">
+      <CallButton label={micMuted ? 'Unmute' : 'Mute'} active={micMuted} onClick={toggleMic} ariaLabel={micMuted ? 'Unmute microphone' : 'Mute microphone'}>
+        {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+      </CallButton>
+
+      {(activeCall?.callType === 'video' || activeGroupCall?.callType === 'video') && (
+        <>
+          <CallButton label="Video" active={camOff} onClick={toggleCam} ariaLabel={camOff ? 'Turn camera on' : 'Turn camera off'}>
+            {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+          </CallButton>
+          <CallButton label="Flip" onClick={flipCamera} ariaLabel="Switch front or rear camera">
+            <SwitchCamera className="w-5 h-5" />
+          </CallButton>
+        </>
+      )}
+
+      {audioOutputs.length > 1 && (
+        <CallButton label="Speaker" onClick={cycleSpeaker} ariaLabel="Change audio output speaker" title={speakerLabel}>
+          <Volume2 className="w-5 h-5" />
+        </CallButton>
+      )}
+
+      {canShareScreen() && (
+        <CallButton
+          label={isScreenSharing ? 'Stop' : 'Share'}
+          active={isScreenSharing}
+          onClick={toggleScreenShare}
+          ariaLabel={isScreenSharing ? 'Stop sharing screen' : 'Share screen'}
+          title="Share browser tab, window, or screen"
+        >
+          <MonitorUp className="w-5 h-5" />
+        </CallButton>
+      )}
+    </div>
+  );
+
   return (
     <>
-      {/* 1. Global Incoming 1-to-1 Call Prompt (full screen) */}
+      {/* 1. Incoming 1-to-1 call: avatar, name, who is calling, Decline / Accept */}
       {incomingCall && !activeCall && !activeGroupCall && (
-        <div
-          role="dialog"
-          aria-label="Incoming BANA Call"
-          className="fixed inset-0 z-[80] overflow-hidden bg-[#070D1A] text-white flex flex-col items-center justify-between px-6 pt-16 pb-14"
-        >
-          {incomingCall.callerAvatar && (
-            <img
-              src={incomingCall.callerAvatar}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover opacity-40 blur-3xl scale-125"
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#12254f]/70 via-[#0B1220]/70 to-[#070D1A]/90" aria-hidden="true" />
-
-          <div className="relative flex flex-col items-center gap-3 text-center">
-            <p className="text-xs font-medium uppercase tracking-widest text-white/70">
-              Incoming {incomingCall.callType} call
-            </p>
-            <div className="relative rounded-full ring-4 ring-white/80 shadow-2xl">
-              <Avatar src={incomingCall.callerAvatar} name={incomingCall.callerName} size="xl" />
-              <span className="absolute -inset-3 rounded-full border border-white/30 animate-ping" aria-hidden="true" />
+        <div role="dialog" aria-label="Incoming BANA Call" className="fixed inset-0 z-[80] overflow-hidden text-white">
+          <CallBackdrop avatar={incomingCall.callerAvatar} />
+          <div className="relative h-full flex flex-col items-center justify-between px-6 pt-[max(4rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))]">
+            <div className="flex flex-col items-center gap-3 text-center">
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-white/60">
+                Incoming {incomingCall.callType} call
+              </p>
+              <div className="relative h-36 w-36 rounded-full ring-2 ring-white/70 shadow-2xl overflow-hidden">
+                <Avatar src={incomingCall.callerAvatar} name={incomingCall.callerName} size="xl" className="h-full! w-full!" />
+              </div>
+              <p className="text-2xl font-semibold truncate max-w-[80vw]">{incomingCall.callerName}</p>
+              <p className="text-sm text-white/65">BANA is calling you...</p>
             </div>
-            <p className="font-display text-2xl font-bold truncate max-w-[80vw]">{incomingCall.callerName}</p>
-            <p className="text-sm text-white/70">BANA is calling you...</p>
-          </div>
 
-          <div className="relative w-full max-w-xs grid grid-cols-2 gap-6">
-            <div className="flex flex-col items-center gap-2">
-              <button
-                type="button"
-                onClick={rejectIncomingCall}
-                aria-label="Decline call"
-                className="h-16 w-16 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg shadow-red-900/40 active:scale-95 transition"
-              >
-                <PhoneOff className="w-7 h-7" />
-              </button>
-              <span className="text-xs font-medium text-white/80">Decline</span>
-            </div>
-            <div className="flex flex-col items-center gap-2">
-              <button
-                type="button"
-                onClick={acceptIncomingCall}
-                aria-label="Accept call"
-                className="h-16 w-16 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center shadow-lg shadow-emerald-900/40 active:scale-95 transition"
-              >
-                {incomingCall.callType === 'video' ? <Video className="w-7 h-7" /> : <Phone className="w-7 h-7" />}
-              </button>
-              <span className="text-xs font-medium text-white/80">Accept</span>
+            <div className="grid grid-cols-2 gap-14">
+              <CallButton label="Decline" tone="danger" size="lg" onClick={rejectIncomingCall} ariaLabel="Decline call">
+                <PhoneOff className="w-6 h-6" />
+              </CallButton>
+              <CallButton label="Accept" tone="success" size="lg" onClick={acceptIncomingCall} ariaLabel="Accept call">
+                {incomingCall.callType === 'video' ? <Video className="w-6 h-6" /> : <Phone className="w-6 h-6" />}
+              </CallButton>
             </div>
           </div>
         </div>
       )}
 
-      {/* 2. Incoming Group Call Invite Prompt */}
+      {/* 2. Incoming group call invite (compact card) */}
       {incomingGroupInvite && !activeCall && !activeGroupCall && (
         <div
           role="dialog"
@@ -280,25 +382,18 @@ export function GlobalCallOverlay() {
           className="fixed bottom-20 lg:bottom-6 right-4 left-4 sm:left-auto z-[70] sm:w-92 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-2xl p-4 space-y-3"
         >
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-full bg-brand/15 text-brand flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-full bg-neutral-100 dark:bg-neutral-900 text-neutral-900 dark:text-white flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-neutral-950 dark:text-white truncate">
-                {incomingGroupInvite.conversationName}
-              </p>
-              <p className="text-xs text-brand font-medium">
+              <p className="text-sm font-bold text-neutral-950 dark:text-white truncate">{incomingGroupInvite.conversationName}</p>
+              <p className="text-xs text-neutral-500">
                 {incomingGroupInvite.hostName} started a group {incomingGroupInvite.callType} call ({incomingGroupInvite.activeParticipantIds.length}/{incomingGroupInvite.maxParticipants})
               </p>
             </div>
           </div>
-
           <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={declineGroupInvite}
-              className="h-10 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold"
-            >
+            <button type="button" onClick={declineGroupInvite} className="h-10 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold">
               Ignore
             </button>
             <button
@@ -312,240 +407,187 @@ export function GlobalCallOverlay() {
         </div>
       )}
 
-      {/* 3. Active 1-to-1 / Group Call Fullscreen Overlay */}
+      {/* 3. Outgoing / connected call, group call, or a call notice */}
       {(activeCall || activeGroupCall || callError) && (
-        <div
-          role="dialog"
-          aria-label="Active BANA WebRTC Call"
-          className="fixed inset-0 z-[75] bg-[#070D1A]/95 backdrop-blur-md flex items-stretch sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
-        >
-          <div
-            className={`w-full ${
-              activeGroupCall ? 'max-w-4xl' : 'max-w-xl'
-            } min-h-dvh sm:min-h-0 sm:rounded-3xl border-0 sm:border border-white/10 bg-gradient-to-b from-[#12254f] via-[#0B1220] to-[#070D1A] text-white p-5 sm:p-6 space-y-5 shadow-2xl`}
-          >
-            {/* Call Waiting Banner */}
+        <div role="dialog" aria-label="Active BANA WebRTC Call" className="fixed inset-0 z-[75] overflow-hidden text-white">
+          {!activeGroupCall && !(isVideoCall && connected) && <CallBackdrop avatar={peerAvatar} />}
+          {(activeGroupCall || (isVideoCall && connected)) && <div className="absolute inset-0 bg-[#080b13]" aria-hidden="true" />}
+
+          <div className="relative h-full flex flex-col pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))] px-4">
+            {/* Call waiting */}
             {waitingCall && (
-              <div className="rounded-xl border border-brand/50 bg-brand/15 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="mb-2 rounded-xl border border-white/15 bg-white/10 backdrop-blur px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <PhoneForwarded className="w-4 h-4 text-brand shrink-0" />
+                  <PhoneForwarded className="w-4 h-4 text-white/80 shrink-0" />
                   <span className="truncate font-semibold">
                     Call waiting from {waitingCall.callerName} ({waitingCall.callType})
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={rejectWaitingCall}
-                    className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold"
-                  >
+                  <button type="button" onClick={rejectWaitingCall} className="px-2.5 py-1 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold">
                     Decline (Busy)
                   </button>
-                  <button
-                    type="button"
-                    onClick={acceptWaitingCall}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-                  >
+                  <button type="button" onClick={acceptWaitingCall} className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-semibold">
                     End & Accept
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="font-display font-bold text-base truncate flex items-center gap-2">
-                  {activeGroupCall ? (
-                    <>
-                      <Users className="w-4 h-4 text-brand" />
-                      {activeGroupCall.conversationName}
-                    </>
-                  ) : (
-                    peerName
-                  )}
-                </p>
-                <div className="flex items-center gap-2 text-xs text-neutral-400">
-                  <span className="capitalize">
-                    {activeGroupCall
-                      ? `Group ${activeGroupCall.callType} · ${groupParticipants.length}/${activeGroupCall.maxParticipants} active`
-                      : activeCall
-                      ? activeCall.status === 'connected'
-                        ? `${activeCall.callType} · Connected`
-                        : activeCall.status === 'reconnecting'
-                        ? 'Reconnecting network...'
-                        : activeCall.status === 'calling'
-                        ? 'Ringing...'
-                        : activeCall.status
-                      : 'Connection notice'}
-                  </span>
-                  {(activeCall?.status === 'connected' || activeGroupCall) && (
-                    <span className="font-mono tabular-nums text-emerald-400 font-semibold">
-                      {formatDurationClock(callDurationSeconds)}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                {activeGroupCall && (
-                  <button
-                    type="button"
-                    onClick={() => setShowParticipantsDrawer((v) => !v)}
-                    className="px-2.5 py-1 rounded-full bg-neutral-900 border border-neutral-800 text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-neutral-800"
-                  >
-                    <Users className="w-3 h-3 text-brand" />
-                    Participants ({groupParticipants.length})
-                  </button>
-                )}
-
-                <span
-                  title={`Provider: ${activeProviderId}`}
-                  className={`inline-flex items-center gap-1 text-[10px] font-mono px-2.5 py-1 rounded-full bg-neutral-900 border border-neutral-800 shrink-0 ${networkBadge.cls}`}
-                >
-                  <Wifi className="w-3 h-3 text-brand" />
-                  {networkBadge.text}
-                </span>
-              </div>
-            </div>
-
-            {/* Active Group Call Multi-Participant Grid */}
             {activeGroupCall ? (
-              <div className="space-y-3">
-                <div
-                  className={`grid gap-2.5 ${
-                    groupParticipants.length <= 2
-                      ? 'grid-cols-1 sm:grid-cols-2'
-                      : groupParticipants.length <= 4
-                      ? 'grid-cols-2'
-                      : 'grid-cols-2 sm:grid-cols-3'
-                  }`}
-                >
-                  {/* Self Tile */}
-                  <div
-                    className={`relative aspect-video rounded-xl overflow-hidden bg-neutral-900 border ${
-                      activeSpeakerUid === firebaseUser.uid
-                        ? 'border-emerald-400 ring-2 ring-emerald-400/30'
-                        : 'border-neutral-800'
-                    }`}
-                  >
-                    {activeGroupCall.callType === 'video' || isScreenSharing ? (
-                      <video ref={localVideoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-2">
-                        <Avatar src={profile?.avatarUrl} name={profile?.displayName || 'You'} size="lg" />
-                      </div>
-                    )}
-                    <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/70 text-[11px] text-white">
-                        {isGroupHost && <Crown className="w-3 h-3 text-amber-400" />}
-                        You {isScreenSharing ? '· Screen' : ''}
-                      </span>
-                      {micMuted && (
-                        <span className="p-1 rounded-full bg-amber-600 text-white">
-                          <MicOff className="w-3 h-3" />
-                        </span>
-                      )}
-                    </div>
+              /* ── Group call: small header, participant grid, calm controls ── */
+              <>
+                <div className="flex items-center justify-between gap-2 pb-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-base truncate flex items-center gap-2">
+                      <Users className="w-4 h-4 text-white/70 shrink-0" />
+                      {activeGroupCall.conversationName}
+                    </p>
+                    <p className="text-xs text-white/60 capitalize">
+                      Group {activeGroupCall.callType} · {groupParticipants.length}/{activeGroupCall.maxParticipants} active ·{' '}
+                      <span className="font-mono tabular-nums text-emerald-400">{formatDurationClock(callDurationSeconds)}</span>
+                    </p>
                   </div>
-
-                  {/* Remote Group Peers */}
-                  {groupParticipants
-                    .filter((p) => p.uid !== firebaseUser.uid)
-                    .map((p) => (
-                      <RemotePeerTile
-                        key={p.uid}
-                        name={p.displayName}
-                        avatarUrl={p.avatarUrl}
-                        stream={remoteStreams[p.uid]}
-                        isSpeaker={activeSpeakerUid === p.uid}
-                        micMuted={p.micMuted}
-                        camOff={p.camOff}
-                        screenSharing={p.screenSharing}
-                        isHost={activeGroupCall.hostId === p.uid}
-                        canModerate={isGroupHost}
-                        onMute={() => muteGroupParticipant(p.uid)}
-                        onKick={() => kickGroupParticipant(p.uid)}
-                      />
-                    ))}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowParticipantsDrawer((v) => !v)}
+                      className="px-2.5 h-8 rounded-full bg-white/12 hover:bg-white/20 text-[11px] font-semibold inline-flex items-center gap-1"
+                    >
+                      <Users className="w-3 h-3" />
+                      {groupParticipants.length}
+                    </button>
+                    <span title={`Provider: ${activeProviderId}`} className={`hidden sm:inline-flex items-center gap-1 text-[10px] font-mono px-2.5 h-8 rounded-full bg-white/10 ${networkBadge.cls}`}>
+                      <Wifi className="w-3 h-3" />
+                      {networkBadge.text}
+                    </span>
+                  </div>
                 </div>
 
-                {showParticipantsDrawer && (
-                  <div className="rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 space-y-2 text-xs max-h-40 overflow-y-auto">
-                    <p className="font-semibold text-neutral-300">Room Participants & Host Controls</p>
-                    {groupParticipants.map((p) => (
-                      <div key={p.uid} className="flex items-center justify-between gap-2">
-                        <span className="truncate">
-                          {p.displayName} {p.uid === activeGroupCall.hostId ? '(Host)' : ''}
-                          {p.uid === firebaseUser.uid ? ' (You)' : ''}
+                <div className="flex-1 min-h-0 overflow-y-auto space-y-3">
+                  <div className={`grid gap-2.5 ${groupParticipants.length <= 2 ? 'grid-cols-1 sm:grid-cols-2' : groupParticipants.length <= 4 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
+                    <div
+                      className={`relative aspect-video rounded-xl overflow-hidden bg-neutral-900 border ${
+                        activeSpeakerUid === firebaseUser.uid ? 'border-emerald-400 ring-2 ring-emerald-400/30' : 'border-white/10'
+                      }`}
+                    >
+                      {activeGroupCall.callType === 'video' || isScreenSharing ? (
+                        <video ref={localVideoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center gap-2">
+                          <Avatar src={profile?.avatarUrl} name={profile?.displayName || 'You'} size="lg" />
+                        </div>
+                      )}
+                      <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/70 text-[11px] text-white">
+                          {isGroupHost && <Crown className="w-3 h-3 text-amber-400" />}
+                          You {isScreenSharing ? '· Screen' : ''}
                         </span>
-                        {isGroupHost && p.uid !== firebaseUser.uid && (
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => muteGroupParticipant(p.uid)}
-                              className="px-2 py-0.5 rounded bg-amber-600 text-white text-[11px]"
-                            >
-                              Mute
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => kickGroupParticipant(p.uid)}
-                              className="px-2 py-0.5 rounded bg-red-600 text-white text-[11px]"
-                            >
-                              Remove
-                            </button>
-                          </div>
+                        {micMuted && (
+                          <span className="p-1 rounded-full bg-amber-600 text-white">
+                            <MicOff className="w-3 h-3" />
+                          </span>
                         )}
                       </div>
-                    ))}
+                    </div>
+
+                    {groupParticipants
+                      .filter((p) => p.uid !== firebaseUser.uid)
+                      .map((p) => (
+                        <RemotePeerTile
+                          key={p.uid}
+                          name={p.displayName}
+                          avatarUrl={p.avatarUrl}
+                          stream={remoteStreams[p.uid]}
+                          isSpeaker={activeSpeakerUid === p.uid}
+                          micMuted={p.micMuted}
+                          camOff={p.camOff}
+                          screenSharing={p.screenSharing}
+                          isHost={activeGroupCall.hostId === p.uid}
+                          canModerate={isGroupHost}
+                          onMute={() => muteGroupParticipant(p.uid)}
+                          onKick={() => kickGroupParticipant(p.uid)}
+                        />
+                      ))}
                   </div>
-                )}
-              </div>
-            ) : activeCall?.callType === 'video' || isScreenSharing ? (
-              <div className="relative aspect-video rounded-2xl bg-neutral-900 overflow-hidden border border-neutral-800">
-                <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
-                {!remoteStream && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-neutral-900/90">
-                    <Avatar src={peerAvatar} name={peerName} size="lg" />
-                    <p className="text-xs text-neutral-400">Waiting for remote video stream...</p>
-                  </div>
-                )}
+
+                  {showParticipantsDrawer && (
+                    <div className="rounded-xl border border-white/10 bg-white/8 p-3 space-y-2 text-xs max-h-40 overflow-y-auto">
+                      <p className="font-semibold text-white/80">Participants & host controls</p>
+                      {groupParticipants.map((p) => (
+                        <div key={p.uid} className="flex items-center justify-between gap-2">
+                          <span className="truncate">
+                            {p.displayName} {p.uid === activeGroupCall.hostId ? '(Host)' : ''}
+                            {p.uid === firebaseUser.uid ? ' (You)' : ''}
+                          </span>
+                          {isGroupHost && p.uid !== firebaseUser.uid && (
+                            <div className="flex items-center gap-1.5">
+                              <button type="button" onClick={() => muteGroupParticipant(p.uid)} className="px-2 py-0.5 rounded bg-amber-600 text-white text-[11px]">
+                                Mute
+                              </button>
+                              <button type="button" onClick={() => kickGroupParticipant(p.uid)} className="px-2 py-0.5 rounded bg-red-600 text-white text-[11px]">
+                                Remove
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : isVideoCall ? (
+              /* ── 1-to-1 video: full-bleed remote video, small self-view, name + status on top ── */
+              <>
+                <div className="absolute inset-0 bg-black">
+                  <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
+                  {!remoteStream && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0a0e18]">
+                      <div className="h-28 w-28 rounded-full ring-2 ring-white/60 overflow-hidden">
+                        <Avatar src={peerAvatar} name={peerName} size="xl" className="h-full! w-full!" />
+                      </div>
+                      <p className="text-xs text-white/60">{connected ? 'Waiting for video...' : statusText}</p>
+                    </div>
+                  )}
+                  <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/60 to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
+                </div>
+                <div className="relative text-center pt-1">
+                  <p className="text-lg font-semibold truncate max-w-[70vw] mx-auto drop-shadow">{peerName}</p>
+                  <p className="text-xs text-white/75 drop-shadow">
+                    {connected ? <span className="font-mono tabular-nums">{formatDurationClock(callDurationSeconds)}</span> : statusText}
+                  </p>
+                </div>
                 <video
                   ref={localVideoRef}
                   autoPlay
                   muted
                   playsInline
-                  className="w-28 h-20 sm:w-32 sm:h-24 object-cover rounded-xl border border-white/25 absolute bottom-3 right-3 bg-black shadow-lg"
+                  className="absolute top-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] right-4 w-24 h-32 object-cover rounded-xl border border-white/25 bg-black shadow-lg"
                 />
-              </div>
+                <div className="flex-1" />
+              </>
             ) : (
-              <div className="relative overflow-hidden py-10 flex flex-col items-center justify-center gap-3 rounded-3xl bg-white/5 border border-white/10">
-                {peerAvatar && (
-                  <img
-                    src={peerAvatar}
-                    alt=""
-                    aria-hidden="true"
-                    className="absolute inset-0 h-full w-full object-cover opacity-30 blur-2xl scale-125"
-                  />
-                )}
-                <div className="relative rounded-full ring-4 ring-white/80 shadow-xl">
-                  <Avatar src={peerAvatar} name={peerName} size="xl" />
+              /* ── 1-to-1 audio: profile picture centred, name, status / timer ── */
+              <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center">
+                <div className="relative h-36 w-36 rounded-full ring-2 ring-white/70 shadow-2xl overflow-hidden">
+                  <Avatar src={peerAvatar} name={peerName} size="xl" className="h-full! w-full!" />
                 </div>
-                <p className="relative font-display text-xl font-bold truncate max-w-[80%]">{peerName}</p>
-                <p className="relative text-xs text-white/70">
-                  {activeCall?.status === 'connected'
-                    ? 'End-to-peer WebRTC audio active'
-                    : activeCall
-                    ? 'Calling via WebRTC...'
-                    : 'Call stopped'}
-                </p>
+                <p className="text-2xl font-semibold truncate max-w-[80vw]">{peerName}</p>
+                {connected ? (
+                  <div className="space-y-0.5">
+                    <p className="font-mono tabular-nums text-lg text-white/90">{formatDurationClock(callDurationSeconds)}</p>
+                    <p className="text-xs text-emerald-400">Connected</p>
+                  </div>
+                ) : (
+                  <p className="text-base text-white/65">{statusText}</p>
+                )}
                 <audio ref={remoteAudioRef} autoPlay />
               </div>
             )}
 
             {callError && (
-              <div className="rounded-xl border border-amber-800/80 bg-amber-950/60 p-3 text-xs text-amber-200 flex items-start justify-between gap-2">
+              <div className="relative mb-3 rounded-xl border border-amber-700/70 bg-amber-950/70 p-3 text-xs text-amber-200 flex items-start justify-between gap-2">
                 <span>{callError}</span>
                 {!activeCall && !activeGroupCall && (
                   <button type="button" onClick={clearCallError} className="text-amber-300 underline shrink-0">
@@ -555,110 +597,30 @@ export function GlobalCallOverlay() {
               </div>
             )}
 
-            {audioOutputs.length > 1 && (activeCall || activeGroupCall) && (
-              <div className="flex items-center gap-2 text-xs text-neutral-300">
-                <Volume2 className="w-4 h-4 text-neutral-400 shrink-0" />
-                <select
-                  aria-label="Select audio output speaker"
-                  value={selectedOutputId}
-                  onChange={(e) => selectAudioOutput(e.target.value)}
-                  className="flex-1 h-9 rounded-xl bg-neutral-900 border border-neutral-800 px-2.5 text-xs text-neutral-200"
-                >
-                  <option value="">Default Audio Output</option>
-                  {audioOutputs.map((dev) => (
-                    <option key={dev.deviceId} value={dev.deviceId}>
-                      {dev.label || `Speaker (${dev.deviceId.slice(0, 6)})`}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* Controls Bar */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-1">
-              {(activeCall || activeGroupCall) && (
-                <>
-                  <button
-                    type="button"
-                    onClick={toggleMic}
-                    aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
-                    title={micMuted ? 'Unmute mic' : 'Mute mic'}
-                    className={`h-14 w-14 rounded-full flex items-center justify-center transition-colors ${
-                      micMuted ? 'bg-white text-neutral-900' : 'bg-white/15 hover:bg-white/25 backdrop-blur text-white'
-                    }`}
-                  >
-                    {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
-                  </button>
-
-                  {(activeCall?.callType === 'video' || activeGroupCall?.callType === 'video') && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={toggleCam}
-                        aria-label={camOff ? 'Turn camera on' : 'Turn camera off'}
-                        title={camOff ? 'Turn camera on' : 'Turn camera off'}
-                        className={`h-14 w-14 rounded-full flex items-center justify-center transition-colors ${
-                          camOff ? 'bg-white text-neutral-900' : 'bg-white/15 hover:bg-white/25 backdrop-blur text-white'
-                        }`}
-                      >
-                        {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={flipCamera}
-                        aria-label="Switch front or rear camera"
-                        title="Flip camera"
-                        className="h-14 w-14 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur text-white flex items-center justify-center transition-colors"
-                      >
-                        <SwitchCamera className="w-5 h-5" />
-                      </button>
-                    </>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={toggleScreenShare}
-                    aria-label={isScreenSharing ? 'Stop sharing screen' : 'Share screen'}
-                    title={isScreenSharing ? 'Stop screen share' : 'Share browser tab, window, or screen'}
-                    className={`h-14 w-14 rounded-full flex items-center justify-center transition-colors ${
-                      isScreenSharing ? 'bg-emerald-600 text-white' : 'bg-white/15 hover:bg-white/25 backdrop-blur text-white'
-                    }`}
-                  >
-                    <MonitorUp className="w-5 h-5" />
-                  </button>
-                </>
-              )}
-
+            {/* Controls: small round buttons, End Call in red */}
+            <div className="relative flex flex-col items-center gap-6 pt-3">
+              {controls}
               {activeGroupCall ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={leaveGroupCall}
-                    className="h-14 px-6 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors"
-                  >
-                    <PhoneOff className="w-4 h-4" />
-                    Leave Call
-                  </button>
+                <div className="flex items-start gap-5">
+                  <CallButton label="Leave" tone="danger" size="lg" onClick={leaveGroupCall} ariaLabel="Leave group call">
+                    <PhoneOff className="w-6 h-6" />
+                  </CallButton>
                   {isGroupHost && (
-                    <button
-                      type="button"
-                      onClick={endGroupCallForAll}
-                      className="h-12 px-4 rounded-full bg-rose-900 hover:bg-rose-800 border border-rose-700 text-white text-xs font-semibold"
-                    >
-                      End Room
-                    </button>
+                    <CallButton label="End room" onClick={endGroupCallForAll} ariaLabel="End the room for everyone">
+                      <PhoneOff className="w-5 h-5" />
+                    </CallButton>
                   )}
-                </>
+                </div>
               ) : (
-                <button
-                  type="button"
+                <CallButton
+                  label={activeCall ? 'End Call' : 'Close'}
+                  tone="danger"
+                  size="lg"
                   onClick={activeCall ? endActiveCall : clearCallError}
-                  className="h-14 px-8 rounded-full bg-red-600 hover:bg-red-700 text-white text-sm font-semibold inline-flex items-center gap-2 shadow-lg shadow-red-900/40 transition-colors"
+                  ariaLabel={activeCall ? 'End call' : 'Close'}
                 >
-                  <PhoneOff className="w-4 h-4" />
-                  {activeCall ? 'End Call' : 'Close'}
-                </button>
+                  <PhoneOff className="w-6 h-6" />
+                </CallButton>
               )}
             </div>
           </div>

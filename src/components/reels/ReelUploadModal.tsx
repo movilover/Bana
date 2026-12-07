@@ -297,7 +297,7 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded }: ReelUploadModal
       }).catch(() => {});
 
       setStage('success');
-      completeUploadTask(taskId);
+      completeUploadTask(taskId, { announce: !asDraft });
       toast.success(asDraft ? 'Reel saved to Drafts.' : 'Reel published to BANA Reels.');
       onUploaded?.();
       window.setTimeout(() => {

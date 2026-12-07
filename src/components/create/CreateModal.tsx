@@ -57,6 +57,7 @@ import { formatFirebaseErrorMessage, logFirestoreError, OperationType } from '@/
 import { classifyUploadError, uploadErrorToText } from '@/src/lib/uploadErrors';
 import {
   completeUploadTask,
+  announceUploadSuccess,
   failUploadTask,
   fileFingerprint,
   isDuplicateUpload,
@@ -621,7 +622,9 @@ export function CreateModal({
         if (!asDraft) rememberPublishedHashtags(hashtags, firebaseUser.uid);
       }
 
-      if (taskId) completeUploadTask(taskId);
+      // Confirmed publish: the popup + "back to Home" run for real publishes only (not drafts).
+      if (taskId) completeUploadTask(taskId, { announce: !asDraft });
+      else if (!asDraft) announceUploadSuccess(trackedKind);
       resetForm();
       onCreated?.();
       onClose();

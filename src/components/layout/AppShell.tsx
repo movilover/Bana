@@ -493,28 +493,6 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
 
       {/* Mobile Bottom Navigation (<= 15% sticky height cap) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 pb-safe bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md border-t border-neutral-200 dark:border-neutral-800 grid grid-cols-5 items-center px-1">
-        {location.pathname.startsWith('/messages') ? (
-          /* Inside Messenger the first tab is Chats (with the unread badge); everywhere else it is Home. */
-          <NavLink
-            to="/messages"
-            end
-            className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 h-12 ${
-                isActive ? 'text-brand dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'
-              }`
-            }
-          >
-            <span className="relative">
-              <MessageSquare className="w-5 h-5" />
-              {unreadMessages > 0 && (
-                <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
-                  {unreadMessages > 99 ? '99+' : unreadMessages}
-                </span>
-              )}
-            </span>
-            <span className="text-[10px] font-medium">Chats</span>
-          </NavLink>
-        ) : (
           <NavLink
             to="/discover"
             className={({ isActive }) =>
@@ -526,7 +504,6 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
             <Home className="w-5 h-5" />
             <span className="text-[10px] font-medium">Home</span>
           </NavLink>
-        )}
 
         {platformSettings.enableReels !== false ? (
           <NavLink
@@ -573,7 +550,11 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
             setCreateOpen(true);
           }}
           aria-label="Create post"
-          className="mx-auto -mt-3 h-12 w-12 rounded-full bg-brand text-white flex items-center justify-center shadow-lg shadow-brand/30 ring-4 ring-white dark:ring-neutral-950 active:scale-95 transition-transform"
+          className={`mx-auto -mt-3 h-12 w-12 rounded-full flex items-center justify-center shadow-lg ring-4 ring-white dark:ring-neutral-950 active:scale-95 transition-transform ${
+            location.pathname.startsWith('/messages')
+              ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 shadow-black/20'
+              : 'bg-brand text-white shadow-brand/30'
+          }`}
         >
           <Plus className="w-5 h-5" />
         </button>
