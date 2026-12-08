@@ -283,7 +283,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
         {!isReelsRoute && (
           <header className="sticky top-0 z-20 h-14 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800 px-4 lg:px-6 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 lg:hidden">
-              <Link to="/discover">
+              <Link to="/discover" aria-label="BANA home">
                 <BanaLogo />
               </Link>
             </div>
@@ -308,9 +308,9 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 aria-label="Open global search"
-                className="sm:hidden h-10 w-10 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
+                className="sm:hidden h-9 w-9 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
               >
-                <Search className="w-5 h-5" />
+                <Search className="w-[18px] h-[18px]" />
               </button>
 
               {platformSettings.enableMessaging !== false && (
@@ -323,11 +323,11 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                     }
                   }}
                   aria-label="Messenger"
-                  className="relative h-10 w-10 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
+                  className="relative h-9 w-9 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
                 >
-                  <MessageSquare className="w-5 h-5" />
+                  <MessageSquare className="w-[18px] h-[18px]" />
                   {unreadMessages > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand text-white text-[10px] font-mono font-bold flex items-center justify-center tabular-nums">
+                    <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-brand text-white ring-2 ring-white dark:ring-neutral-950 text-[10px] font-bold leading-none flex items-center justify-center tabular-nums">
                       {unreadMessages > 99 ? '99+' : unreadMessages}
                     </span>
                   )}
@@ -347,15 +347,15 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                   }}
                   aria-label="Notifications"
                   aria-expanded={notifOpen}
-                  className={`relative h-10 w-10 rounded-full flex items-center justify-center transition-colors ${
+                  className={`relative h-9 w-9 rounded-full flex items-center justify-center transition-colors ${
                     notifOpen
                       ? 'bg-brand/15 text-brand'
                       : 'bg-[#F3F6FA] dark:bg-neutral-900 hover:bg-neutral-200/80 dark:hover:bg-neutral-800'
                   }`}
                 >
-                  <Bell className="w-5 h-5" />
+                  <Bell className="w-[18px] h-[18px]" />
                   {unreadNotifications > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-mono font-bold flex items-center justify-center tabular-nums">
+                    <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-600 text-white ring-2 ring-white dark:ring-neutral-950 text-[10px] font-bold leading-none flex items-center justify-center tabular-nums">
                       {unreadNotifications > 99 ? '99+' : unreadNotifications}
                     </span>
                   )}

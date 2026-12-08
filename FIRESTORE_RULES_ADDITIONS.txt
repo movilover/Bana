@@ -1,0 +1,23 @@
+BANA: Firestore rules needed by the newest features
+====================================================
+Your Firestore rules are not part of this project (they live in your Firebase console), and this update does NOT change them.
+Everything below already works for READING. A few new WRITES need a rule, otherwise Firebase refuses them and the feature
+shows an error instead of saving. Add what you need in: Firebase console > Firestore Database > Rules.
+
+1) Comment "Dislike" (Reels comments)  -> new collection  commentDislikes
+   match /commentDislikes/{id} {
+     allow read: if request.auth != null;
+     allow create: if request.auth != null
+                   && request.resource.data.userId == request.auth.uid
+                   && id == request.resource.data.commentId + '_' + request.auth.uid;
+     allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+   }
+
+2) Photo/Video layout  -> new optional field  layout  on posts  ('columns' or 'frame'; Classic posts do not store it)
+   Only needed if your posts rule lists the exact fields a new post may contain: add 'layout' to that list.
+
+3) "Use this audio"  -> new optional fields  audioId  and  audioSourceUrl  on reels
+   Only needed if your reels rule lists the exact fields a new reel may contain: add both.
+
+Reading needs nothing new: the Audio page and "People who reacted" use the same collections the app already reads
+(reels, postLikes, users).

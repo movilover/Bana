@@ -190,8 +190,8 @@
 
 /* Upload success popup */
 @keyframes banaPopupIn {
-  0%   { opacity: 0; transform: translate(-50%, -16px) scale(0.96); }
-  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  0%   { opacity: 0; transform: translateY(14px) scale(0.94); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes banaPopupBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes banaCheckPop { 0% { transform: scale(0.4); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
@@ -199,3 +199,11 @@
 .bana-popup-bar { transform-origin: left; animation: banaPopupBar var(--bana-popup-ms, 3800ms) linear forwards; }
 .bana-check-pop { animation: banaCheckPop 360ms 120ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
 @media (prefers-reduced-motion: reduce) { .bana-popup-in, .bana-popup-bar, .bana-check-pop { animation: none; } }
+
+@keyframes banaConfetti {
+  0%   { opacity: 0; transform: translateY(-16px) rotate(0deg); }
+  15%  { opacity: 1; }
+  100% { opacity: 0; transform: translateY(130px) rotate(420deg); }
+}
+.bana-confetti { opacity: 0; animation: banaConfetti 1500ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .bana-confetti { animation: none; opacity: 0; } }

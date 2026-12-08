@@ -18,15 +18,79 @@ function statusText(t: UploadTask): string {
   return 'Upload failed';
 }
 
+const ACTIVE_NOUN: Record<UploadTask['kind'], string> = {
+  post: 'post',
+  photo: 'photo',
+  video: 'video',
+  reel: 'reel',
+  story: 'story',
+};
+
+/** Centered progress card: a ring that fills with the real upload percentage. */
+function UploadRingCard({ t, others }: { t: UploadTask; others: number }) {
+  const R = 54;
+  const C = 2 * Math.PI * R;
+  const pct = Math.max(0, Math.min(100, t.pct));
+  return (
+    <div className="fixed inset-0 z-[61] flex items-center justify-center p-6 pointer-events-none bg-neutral-950/25 backdrop-blur-[2px]">
+      <div
+        role="progressbar"
+        aria-label={statusText(t)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        className="pointer-events-auto w-full max-w-[300px] rounded-3xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-2xl px-6 py-7 text-center"
+      >
+        <div className="relative mx-auto h-36 w-36">
+          <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90" aria-hidden="true">
+            <circle cx="64" cy="64" r={R} fill="none" strokeWidth="10" className="stroke-blue-100 dark:stroke-neutral-800" />
+            <circle
+              cx="64"
+              cy="64"
+              r={R}
+              fill="none"
+              strokeWidth="10"
+              strokeLinecap="round"
+              className="stroke-brand"
+              strokeDasharray={C}
+              strokeDashoffset={C * (1 - pct / 100)}
+              style={{ transition: 'stroke-dashoffset 220ms linear' }}
+            />
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center font-display text-[34px] font-extrabold tabular-nums text-neutral-950 dark:text-white">
+            {pct}%
+          </span>
+        </div>
+        <p className="mt-5 text-[17px] font-bold text-neutral-950 dark:text-white">
+          {t.status === 'processing' ? 'Finishing up...' : `Uploading your ${ACTIVE_NOUN[t.kind]}...`}
+        </p>
+        <p className="mt-1 text-sm text-neutral-500">Please wait a moment</p>
+        <p className="mt-3 text-[11px] text-neutral-400 truncate">{t.fileName}</p>
+        {others > 0 && <p className="mt-1 text-[11px] text-neutral-400">+{others} more uploading</p>}
+        {t.cancel && (
+          <button type="button" onClick={t.cancel} className="mt-3 text-[12px] font-semibold underline text-neutral-500">
+            Cancel upload
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Global upload progress. Shown whenever an upload is running, failed or just finished,
  * including after the upload screen was closed or the user moved to another page.
  */
 export function UploadStatusDock() {
-  const tasks = useUploadTasks();
-  if (tasks.length === 0) return null;
+  const allTasks = useUploadTasks();
+  if (allTasks.length === 0) return null;
+  const running = allTasks.filter((t) => t.status === 'uploading' || t.status === 'processing');
+  const tasks = allTasks.filter((t) => t.status !== 'uploading' && t.status !== 'processing');
 
   return (
+    <>
+      {running[0] && <UploadRingCard t={running[0]} others={running.length - 1} />}
+      {tasks.length > 0 && (
     <div
       className="fixed inset-x-0 bottom-20 lg:bottom-4 z-[60] flex flex-col items-center gap-2 px-3 pointer-events-none"
       aria-live="polite"
@@ -104,5 +168,7 @@ export function UploadStatusDock() {
         </div>
       ))}
     </div>
+      )}
+    </>
   );
 }

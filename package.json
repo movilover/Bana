@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:verification": "node --experimental-strip-types --test tests/verification/paid-verification.logic.test.mjs tests/verification/friend-suggestions.logic.test.mjs tests/verification/video-distribution.logic.test.mjs tests/verification/video-rules-parity.test.mjs tests/verification/media-routing.logic.test.mjs tests/verification/hashtags.logic.test.mjs tests/verification/reel-fit.logic.test.mjs tests/verification/feed-video-focus.logic.test.mjs tests/verification/messenger-nav.logic.test.mjs",
+    "test:verification": "node --experimental-strip-types --test tests/verification/paid-verification.logic.test.mjs tests/verification/friend-suggestions.logic.test.mjs tests/verification/video-distribution.logic.test.mjs tests/verification/video-rules-parity.test.mjs tests/verification/media-routing.logic.test.mjs tests/verification/hashtags.logic.test.mjs tests/verification/reel-fit.logic.test.mjs tests/verification/feed-video-focus.logic.test.mjs tests/verification/messenger-nav.logic.test.mjs tests/verification/post-layout.logic.test.mjs",
     "test:storage": "node tests/storage/multi-provider-e2e.test.mjs",
     "test:providers": "node --experimental-strip-types --test tests/providers/provider-validation.test.mjs",
     "test:backend": "npm --prefix backend install --no-audit --no-fund && npm --prefix backend run build && node tests/calling/backend-and-providers.test.mjs",

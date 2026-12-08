@@ -242,6 +242,8 @@ export interface BanaPost {
   pollVoters?: Record<string, string>;
   /** Background theme id for short text posts (see lib/textPostThemes). Absent on older posts. */
   textTheme?: string;
+  /** How photos / video are presented: 'classic' (default, omitted), 'columns' (grid) or 'frame'. */
+  layout?: 'classic' | 'columns' | 'frame';
   hashtags?: string[];
   taggedUsernames?: string[];
   locationName?: string;
@@ -317,6 +319,10 @@ export interface BanaReel {
   description?: string;
   category?: DiscoveryCategory;
   soundName?: string;
+  /** Audio page id: the reel this sound comes from. Missing = this reel's own (original) audio. */
+  audioId?: string;
+  /** Video URL of the source reel, played as this reel's sound when it was made with "Use this audio". */
+  audioSourceUrl?: string;
   hashtags?: string[];
   durationSeconds?: number;
   visibility: 'public' | 'followers' | 'only_me';

@@ -38,6 +38,7 @@ import {
   orderBy,
   limit,
   getDocs,
+  onSnapshot,
   doc,
   setDoc,
   deleteDoc,
@@ -167,6 +168,79 @@ function ReelSlide({
     setLikesCount(reel.likesCount || 0);
   }, [reel.likesCount]);
 
+  // Real-time counters: while a reel is on screen, follow its document so likes / comments / shares / saves
+  // change live without refreshing. (No fake numbers: these are the values stored on the reel.)
+  const [liveCounts, setLiveCounts] = useState<{ comments: number; shares: number; saves: number } | null>(null);
+  const lastLikeAtRef = useRef(0);
+  useEffect(() => {
+    setLiveCounts(null);
+    if (!isActive) return;
+    const unsub = onSnapshot(
+      doc(db, 'reels', reel.id),
+      (snap) => {
+        if (!snap.exists()) return;
+        const d = snap.data() as Record<string, unknown>;
+        setLiveCounts({
+          comments: Math.max(0, Number(d.commentsCount) || 0),
+          shares: Math.max(0, Number(d.sharesCount) || 0),
+          saves: Math.max(0, Number(d.savesCount) || 0),
+        });
+        // Don't let a slightly older server number undo the viewer's own just-tapped like.
+        if (!likeBusyRef.current && Date.now() - lastLikeAtRef.current > 4000) {
+          setLikesCount(Math.max(0, Number(d.likesCount) || 0));
+        }
+      },
+      () => {
+        /* offline / denied: keep the numbers we already have */
+      }
+    );
+    return unsub;
+  }, [reel.id, isActive]);
+
+  // "Use this audio": a reel made with someone else's audio plays that audio (the reel's own sound is muted),
+  // kept in step with the video: play / pause / seek / loop.
+  const sharedAudioRef = useRef<HTMLAudioElement | null>(null);
+  const usesSharedAudio = Boolean(reel.audioSourceUrl);
+  useEffect(() => {
+    if (!usesSharedAudio) return;
+    const v = videoRef.current;
+    const a = sharedAudioRef.current;
+    if (!v || !a) return;
+    const sync = () => {
+      if (Math.abs(a.currentTime - v.currentTime) > 0.3) {
+        try {
+          a.currentTime = v.currentTime;
+        } catch {
+          /* not seekable yet */
+        }
+      }
+    };
+    const play = () => {
+      sync();
+      a.play().catch(() => {});
+    };
+    const pause = () => a.pause();
+    v.addEventListener('playing', play);
+    v.addEventListener('play', play);
+    v.addEventListener('pause', pause);
+    v.addEventListener('waiting', pause);
+    v.addEventListener('seeked', sync);
+    v.addEventListener('timeupdate', sync);
+    if (!v.paused) play();
+    return () => {
+      v.removeEventListener('playing', play);
+      v.removeEventListener('play', play);
+      v.removeEventListener('pause', pause);
+      v.removeEventListener('waiting', pause);
+      v.removeEventListener('seeked', sync);
+      v.removeEventListener('timeupdate', sync);
+      a.pause();
+    };
+  }, [usesSharedAudio, reel.audioSourceUrl, selectedSrcUrl]);
+  useEffect(() => {
+    if (sharedAudioRef.current) sharedAudioRef.current.muted = muted;
+  }, [muted, usesSharedAudio]);
+
   // Track the reel box size so the fit strategy adapts to any phone, rotation, fullscreen or desktop column.
   useEffect(() => {
     const el = containerRef.current;
@@ -290,6 +364,7 @@ function ReelSlide({
     // Prevent duplicate writes / double counting from rapid taps while a write is in flight.
     if (likeBusyRef.current) return;
     likeBusyRef.current = true;
+    lastLikeAtRef.current = Date.now();
     const isRemoving = !forceSet && userReaction === reaction;
     const nextReaction = isRemoving ? null : reaction;
     const prevReaction = userReaction;
@@ -428,12 +503,13 @@ function ReelSlide({
           style={{ backgroundImage: `url(${reel.thumbnailUrl})` }}
         />
       )}
+      {usesSharedAudio && <audio ref={sharedAudioRef} src={reel.audioSourceUrl} preload="auto" className="hidden" />}
       <video
         ref={videoRef}
         src={selectedSrcUrl}
         poster={reel.thumbnailUrl || undefined}
         loop
-        muted={muted}
+        muted={muted || usesSharedAudio}
         playsInline
         preload={computedPreload}
         crossOrigin="anonymous"
@@ -592,15 +668,22 @@ function ReelSlide({
           )}
         </div>
 
-        {/* 2. Like — existing ReactionPickerButton (same reactions + count logic); icon enlarged for this toolbar only */}
-        <div className="[&>div>button>span:first-child]:bg-transparent [&>div>button>span:first-child]:backdrop-blur-none [&>div>button>span:first-child]:drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)] [&>div>button>span:first-child]:text-3xl [&>div>button>span:first-child>svg]:w-7 [&>div>button>span:first-child>svg]:h-7 [&>div>button>span:last-child]:text-[12px] [&>div>button>span:last-child]:drop-shadow">
-          <ReactionPickerButton
-            variant="overlay"
-            currentReaction={userReaction}
-            totalCount={likesCount}
-            onSelect={(r) => handleReaction(r)}
-          />
-        </div>
+        {/* 2. Like — a heart: tap to like, tap again to unlike (double-tap on the video also likes) */}
+        <button
+          type="button"
+          onClick={() => handleReaction(userReaction ?? 'love')}
+          aria-label={userReaction ? 'Unlike' : 'Like'}
+          aria-pressed={Boolean(userReaction)}
+          className="flex flex-col items-center gap-0.5 min-w-[48px]"
+        >
+          <span className="h-11 w-11 flex items-center justify-center active:scale-90 transition drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)]">
+            <Heart
+              key={userReaction ? 'liked' : 'idle'}
+              className={`w-7 h-7 ${userReaction ? 'fill-[#ff3b5c] text-[#ff3b5c] bana-react-bounce' : 'text-white'}`}
+            />
+          </span>
+          <span className="text-[12px] font-semibold tabular-nums drop-shadow">{formatCompactNumber(likesCount)}</span>
+        </button>
 
         {/* 3. Comment — opens the existing full comments panel */}
         <button
@@ -613,7 +696,7 @@ function ReelSlide({
             <MessageCircle className="w-7 h-7" />
           </span>
           <span className="text-[12px] font-semibold tabular-nums drop-shadow">
-            {formatCompactNumber(reel.commentsCount)}
+            {formatCompactNumber(liveCounts?.comments ?? reel.commentsCount)}
           </span>
         </button>
 
@@ -628,7 +711,7 @@ function ReelSlide({
             <Share2 className="w-7 h-7" />
           </span>
           <span className="text-[12px] font-semibold tabular-nums drop-shadow">
-            {formatCompactNumber(reel.sharesCount || 0)}
+            {formatCompactNumber(liveCounts?.shares ?? reel.sharesCount ?? 0)}
           </span>
         </button>
 
@@ -677,7 +760,7 @@ function ReelSlide({
           >
             <Bookmark className={`w-7 h-7 ${saved ? 'fill-current' : ''}`} />
           </span>
-          <span className="text-[12px] font-semibold drop-shadow">{saved ? 'Saved' : 'Save'}</span>
+          <span className="text-[12px] font-semibold tabular-nums drop-shadow">{formatCompactNumber(liveCounts?.saves ?? reel.savesCount ?? 0)}</span>
         </button>
 
         <div className="relative">
@@ -914,8 +997,18 @@ function ReelSlide({
 
         <div className="flex items-center justify-between gap-2 text-[11px] text-white/85">
           <div className="flex items-center gap-1.5 min-w-0">
-            <Music2 className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{reel.soundName || `Original audio · ${reel.authorName}`}</span>
+            <Link
+              to={`/audio/${reel.audioId || reel.id}`}
+              aria-label="Open this audio"
+              className="pointer-events-auto flex items-center gap-1.5 min-w-0 hover:underline"
+            >
+              <Music2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">
+                {reel.soundName && reel.soundName !== 'Original Audio'
+                  ? reel.soundName
+                  : `Original Audio · ${reel.authorName}`}
+              </span>
+            </Link>
             <span className="shrink-0">·</span>
             <span className="font-mono tabular-nums shrink-0">{formatCompactNumber(reel.viewsCount)} views</span>
           </div>

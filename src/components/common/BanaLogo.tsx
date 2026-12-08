@@ -1,27 +1,10 @@
 import React from 'react';
 import { BadgeCheck, BadgeDollarSign, ShieldCheck, Sparkles } from 'lucide-react';
+import { BanaBrandLockup, BanaMark } from '@/src/components/common/BanaBrand';
 
 export function BanaLogo({ compact = false }: { compact?: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-2.5 select-none whitespace-nowrap shrink-0">
-      <span className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand shadow-sm">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M6 4.5H13.5C16.2614 4.5 18.5 6.41776 18.5 8.83333C18.5 10.42 17.55 11.81 16.12 12.56C17.85 13.28 19 14.88 19 16.75C19 19.3734 16.5376 21.5 13.5 21.5H6V4.5Z"
-            className="stroke-white"
-            strokeWidth="2.4"
-            strokeLinejoin="round"
-          />
-          <path d="M6 12.5H13.5" className="stroke-white" strokeWidth="2.2" strokeLinecap="round" />
-        </svg>
-      </span>
-      {!compact && (
-        <span className="font-display font-extrabold text-lg tracking-tight text-neutral-950 dark:text-white">
-          BANA
-        </span>
-      )}
-    </span>
-  );
+  // One logo for the whole site: the supplied B icon + spray "BANA" wordmark (see BanaBrand.tsx).
+  return compact ? <BanaMark className="h-9 w-9" /> : <BanaBrandLockup />;
 }
 
 export function VerifiedBadge({ size = 15 }: { size?: number }) {

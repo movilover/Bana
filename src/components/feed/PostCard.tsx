@@ -65,6 +65,8 @@ import { useVideoWatchTracker } from '@/src/lib/useVideoWatchTracker';
 import { ConfirmDialog } from '@/src/components/common/ConfirmDialog';
 import { VoicePlayer, VoiceRecorder } from '@/src/components/voice/VoiceRecorderAndPlayer';
 import { ReactionPickerButton, ReactionSummary } from '@/src/components/feed/ReactionBar';
+import { ReactionDetailsSheet } from '@/src/components/feed/ReactionDetailsSheet';
+import { PostMediaLayout } from '@/src/components/feed/PostMediaLayout';
 import { CommentSkeleton, ErrorNotice } from '@/src/components/common/Skeletons';
 import { useMyCommentReactions, writeCommentReaction } from '@/src/lib/commentReactions';
 import { useOnReconnect } from '@/src/lib/connectivity';
@@ -142,6 +144,8 @@ export function PostCard({
   const { firebaseUser, profile, openAuthModal } = useAuth();
   const toast = useToast();
   const [userReaction, setUserReaction] = useState<ReactionType | null>(null);
+  const [reactionsOpen, setReactionsOpen] = useState(false);
+  const [gridExpanded, setGridExpanded] = useState(false);
   const [reactionsSummary, setReactionsSummary] = useState<Record<string, number>>(post.reactionsSummary || {});
   const [saved, setSaved] = useState(false);
   // In-flight guards: prevent double-tap duplicate writes and count drift.
@@ -1023,9 +1027,9 @@ export function PostCard({
 
       {/* Media: Image / Gallery / Video */}
       {post.mediaUrls && post.mediaUrls.length > 0 && (
-        <div className="relative bg-neutral-100 dark:bg-neutral-950">
+        <div className={`relative bg-neutral-100 dark:bg-neutral-950 ${post.type === 'video' && post.layout === 'frame' ? 'p-3 sm:p-4' : ''}`}>
           {post.type === 'video' ? (
-            <div className="relative group bg-black">
+            <div className={`relative group bg-black ${post.layout === 'frame' ? 'rounded-xl overflow-hidden shadow-[0_6px_20px_rgba(15,23,42,0.18)] ring-1 ring-black/10' : ''}`}>
               <video
                 ref={postVideoRef}
                 // No thumbnail uploaded? "#t=0.001" makes the browser paint the first frame instead of a black box.
@@ -1099,8 +1103,29 @@ export function PostCard({
                 <Maximize2 className="w-3.5 h-3.5" /> Full Screen
               </button>
             </div>
+          ) : (post.layout === 'frame' || (post.layout === 'columns' && post.mediaUrls.length >= 2 && !gridExpanded)) ? (
+            <PostMediaLayout
+              layout={post.layout as 'columns' | 'frame'}
+              images={post.mediaUrls}
+              alt={currentContent || `Post by ${post.authorName}`}
+              activeIndex={galleryIndex}
+              onActiveChange={setGalleryIndex}
+              onOpen={(i) => {
+                setGalleryIndex(i);
+                setGridExpanded(true);
+              }}
+            />
           ) : (
             <>
+              {post.layout === 'columns' && gridExpanded && (
+                <button
+                  type="button"
+                  onClick={() => setGridExpanded(false)}
+                  className="absolute top-3 left-3 z-10 px-3 py-1.5 rounded-full bg-black/65 text-white text-xs font-semibold"
+                >
+                  Back to grid
+                </button>
+              )}
               <ResilientImage
                 src={post.mediaUrls[galleryIndex]}
                 alt={currentContent || `Post by ${post.authorName}`}
@@ -1136,10 +1161,29 @@ export function PostCard({
         <p className="px-4 pt-2 text-xs text-brand">{statusMessage}</p>
       )}
 
+      <ReactionDetailsSheet
+        isOpen={reactionsOpen}
+        onClose={() => setReactionsOpen(false)}
+        targetId={post.id}
+        totalCount={likesCount}
+        summary={reactionsSummary}
+      />
+
       {/* Reaction & Metric Summary Strip */}
       {(likesCount > 0 || commentsCount > 0 || sharesCount > 0) && (
         <div className="px-4 py-2 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 border-t border-neutral-100 dark:border-neutral-800/60">
-          <ReactionSummary summary={reactionsSummary} totalCount={likesCount} />
+          {likesCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => setReactionsOpen(true)}
+              aria-label={`See who reacted (${likesCount})`}
+              className="rounded-lg -mx-1.5 px-1.5 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left"
+            >
+              <ReactionSummary summary={reactionsSummary} totalCount={likesCount} />
+            </button>
+          ) : (
+            <span />
+          )}
           <div className="flex items-center gap-3 font-mono tabular-nums">
             {commentsCount > 0 && <span>{formatCompactNumber(commentsCount)} comments</span>}
             {sharesCount > 0 && <span>{formatCompactNumber(sharesCount)} shares</span>}

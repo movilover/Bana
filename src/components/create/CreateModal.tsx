@@ -67,6 +67,8 @@ import {
 import { VoiceRecorder } from '@/src/components/voice/VoiceRecorderAndPlayer';
 import { Avatar } from '@/src/components/common/Avatar';
 import { HashtagTextarea } from '@/src/components/create/HashtagTextarea';
+import { LayoutPicker } from '@/src/components/create/LayoutPicker';
+import type { PostLayout } from '@/src/components/feed/PostMediaLayout';
 import { extractHashtags, mergeHashtags } from '@/src/lib/hashtags';
 import { rememberPublishedHashtags } from '@/src/lib/hashtagSuggestions';
 import { ReelUploadModal } from '@/src/components/reels/ReelUploadModal';
@@ -128,6 +130,7 @@ export function CreateModal({
 
   const [content, setContent] = useState('');
   const [textTheme, setTextTheme] = useState<string>('none');
+  const [layout, setLayout] = useState<PostLayout>('classic');
   const [reelTitle, setReelTitle] = useState('');
   const [hashtagsRaw, setHashtagsRaw] = useState('');
   const [taggedRaw, setTaggedRaw] = useState('');
@@ -224,6 +227,7 @@ export function CreateModal({
 
   const resetForm = () => {
     setTextTheme('none');
+    setLayout('classic');
     setContent('');
     setReelTitle('');
     setHashtagsRaw('');
@@ -598,6 +602,8 @@ export function CreateModal({
               : [],
           pollVoters: {},
           ...(postType === 'text' && textTheme !== 'none' && content.trim().length <= TEXT_THEME_MAX_CHARS ? { textTheme } : {}),
+          // Only saved when it differs from the default, so ordinary posts are stored exactly as before.
+          ...((mode === 'image' || mode === 'video') && layout !== 'classic' ? { layout } : {}),
           hashtags,
           taggedUsernames,
           locationName: locationName.trim(),
@@ -1014,6 +1020,7 @@ export function CreateModal({
             />
           )}
           {mediaPreviews}
+          <LayoutPicker kind={mode === 'image' ? 'image' : 'video'} files={files} value={layout} onChange={setLayout} />
         </div>
       )}
 

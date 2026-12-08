@@ -10,6 +10,7 @@ import {
   AlertCircle,
   RotateCcw,
   Camera,
+  Music2,
 } from 'lucide-react';
 import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '@/src/firebase';
@@ -56,6 +57,8 @@ interface ReelUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUploaded?: () => void;
+  /** "Use this audio": the new reel is made with this sound (see the Audio page). */
+  audio?: { id: string; title: string; sourceUrl: string } | null;
 }
 
 type UploadStage =
@@ -67,7 +70,7 @@ type UploadStage =
   | 'success'
   | 'upload_failed';
 
-export function ReelUploadModal({ isOpen, onClose, onUploaded }: ReelUploadModalProps) {
+export function ReelUploadModal({ isOpen, onClose, onUploaded, audio }: ReelUploadModalProps) {
   const { firebaseUser, profile, openAuthModal } = useAuth();
   const toast = useToast();
   const [errorRetryable, setErrorRetryable] = useState(true);
@@ -277,7 +280,8 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded }: ReelUploadModal
         caption: caption.trim().slice(0, 2000),
         description: description.trim().slice(0, 2000),
         category,
-        soundName: soundName.trim() || 'Original Audio',
+        soundName: audio ? audio.title : soundName.trim() || 'Original Audio',
+        ...(audio ? { audioId: audio.id, audioSourceUrl: audio.sourceUrl } : {}),
         hashtags,
         visibility,
         status: asDraft ? 'draft' : 'active',
@@ -545,15 +549,25 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded }: ReelUploadModal
             className={inputCls}
           />
         </Field>
-        <Field label="Audio / Sound Name">
-          <input
-            type="text"
-            value={soundName}
-            onChange={(e) => setSoundName(e.target.value)}
-            placeholder="Original Audio"
-            className={inputCls}
-          />
-        </Field>
+        {audio ? (
+          <Field label="Audio">
+            <div className="flex items-center gap-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-3 py-2.5 text-sm">
+              <Music2 className="w-4 h-4 text-brand shrink-0" />
+              <span className="min-w-0 flex-1 truncate font-medium">{audio.title}</span>
+              <span className="text-[11px] text-neutral-500 shrink-0">Your video will play this audio</span>
+            </div>
+          </Field>
+        ) : (
+          <Field label="Audio / Sound Name">
+            <input
+              type="text"
+              value={soundName}
+              onChange={(e) => setSoundName(e.target.value)}
+              placeholder="Original Audio"
+              className={inputCls}
+            />
+          </Field>
+        )}
         <Field label="Discovery Category">
           <select
             value={category}

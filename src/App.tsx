@@ -39,6 +39,7 @@ const MessengerPage = lazy(() =>
 const NotificationsPage = lazy(() =>
   import('@/src/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
 );
+const AudioPage = lazy(() => import('@/src/pages/AudioPage').then((m) => ({ default: m.AudioPage })));
 const SavedPage = lazy(() => import('@/src/pages/SavedPage').then((m) => ({ default: m.SavedPage })));
 const CreatorStudioPage = lazy(() =>
   import('@/src/pages/CreatorStudioPage').then((m) => ({ default: m.CreatorStudioPage }))
@@ -194,6 +195,14 @@ export default function App() {
                   <Routes>
                     <Route path="/" element={<Navigate to="/discover" replace />} />
                     <Route path="/discover" element={<DiscoverPage />} />
+                    <Route
+                      path="/audio/:audioId"
+                      element={
+                        <FeatureRoute featureKey="enableReels" featureLabel="BANA Reels">
+                          <AudioPage />
+                        </FeatureRoute>
+                      }
+                    />
                     <Route
                       path="/reels"
                       element={

@@ -77,11 +77,11 @@ const successListeners = new Set<SuccessListener>();
 export const AUTO_HOME_KINDS: ReadonlyArray<UploadTaskKind> = ['post', 'photo', 'video'];
 
 export const UPLOAD_SUCCESS_TEXT: Record<UploadTaskKind, { title: string; sub: string }> = {
-  post: { title: 'Post Published Successfully!', sub: 'It is now live on BANA.' },
-  photo: { title: 'Photo Uploaded Successfully!', sub: 'It is now live on BANA.' },
-  video: { title: 'Video Uploaded Successfully!', sub: 'It is now live on BANA.' },
-  reel: { title: 'Reel Published Successfully!', sub: 'It is now live in Reels.' },
-  story: { title: 'Story Posted Successfully!', sub: 'Visible for 24 hours.' },
+  post: { title: 'Post Published Successfully!', sub: 'Your post is now live on BANA' },
+  photo: { title: 'Photo Uploaded Successfully!', sub: 'Your photo is now live on BANA' },
+  video: { title: 'Video Uploaded Successfully!', sub: 'Your video is now live on BANA' },
+  reel: { title: 'Reel Published Successfully!', sub: 'Your reel is now live in Reels' },
+  story: { title: 'Story Posted Successfully!', sub: 'Your story is visible for 24 hours' },
 };
 
 /** The success popup / "go Home" handler listens here. Only fired for confirmed, non-draft publishes. */
