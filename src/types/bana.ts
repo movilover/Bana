@@ -323,6 +323,9 @@ export interface BanaReel {
   audioId?: string;
   /** Video URL of the source reel, played as this reel's sound when it was made with "Use this audio". */
   audioSourceUrl?: string;
+  /** Optional playback range chosen in the Reel editor (the file itself is not re-encoded). */
+  trimStartSeconds?: number;
+  trimEndSeconds?: number;
   hashtags?: string[];
   durationSeconds?: number;
   visibility: 'public' | 'followers' | 'only_me';

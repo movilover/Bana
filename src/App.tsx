@@ -15,7 +15,6 @@ import { StatusPage } from '@/src/components/common/StatusPages';
 import { DiscoverPage } from '@/src/pages/DiscoverPage';
 import { LoginPage, RegisterPage, ForgotPasswordPage } from '@/src/pages/AuthPages';
 import { AuthModal } from '@/src/components/auth/AuthModal';
-import { OnboardingModal } from '@/src/components/auth/OnboardingModal';
 import { CallProvider } from '@/src/contexts/CallContext';
 import { GlobalCallOverlay } from '@/src/components/messenger/GlobalCallOverlay';
 
@@ -40,6 +39,7 @@ const NotificationsPage = lazy(() =>
   import('@/src/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
 );
 const AudioPage = lazy(() => import('@/src/pages/AudioPage').then((m) => ({ default: m.AudioPage })));
+const CommentsPage = lazy(() => import('@/src/pages/CommentsPage').then((m) => ({ default: m.CommentsPage })));
 const SavedPage = lazy(() => import('@/src/pages/SavedPage').then((m) => ({ default: m.SavedPage })));
 const CreatorStudioPage = lazy(() =>
   import('@/src/pages/CreatorStudioPage').then((m) => ({ default: m.CreatorStudioPage }))
@@ -203,6 +203,7 @@ export default function App() {
                         </FeatureRoute>
                       }
                     />
+                    <Route path="/comments/:targetType/:targetId" element={<CommentsPage />} />
                     <Route
                       path="/reels"
                       element={
@@ -350,7 +351,6 @@ export default function App() {
                   </Routes>
                 </Suspense>
                 <GlobalAuthModal />
-                <OnboardingModal />
                 <GlobalCallOverlay />
               </BrowserRouter>
             </CallProvider>

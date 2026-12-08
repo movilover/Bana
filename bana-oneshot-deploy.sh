@@ -18,7 +18,8 @@ SLUG="$OWNER/$REPO"
 REMOTE_URL="${BANA_REMOTE_URL:-https://github.com/$SLUG.git}"
 WORK="${BANA_WORK_DIR:-$HOME/bana-deploy}"
 BRANCH="main"
-VERSION_MARKER="BANA_SITE/src/lib/reelFit.ts"   # exists only in the new Reels/Story/Feed update
+VERSION_MARKER="BANA_SITE/src/pages/CommentsPage.tsx"   # exists only in this update (Comments page, Audio, Stories, Reel editor)
+OLD_POPUP_FILE="BANA_SITE/src/components/auth/OnboardingModal.tsx"   # the profile popup: must NOT be in the zip
 
 say()  { printf '%s\n' "$*"; }
 fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
@@ -41,12 +42,13 @@ ZIP=""; STALE=""
 while IFS= read -r z; do
   [ -n "$z" ] || continue
   unzip -Z1 "$z" 2>/dev/null | grep -qx 'BANA_SITE/package.json' || continue
-  if unzip -Z1 "$z" 2>/dev/null | grep -qx "$VERSION_MARKER"; then ZIP="$z"; break; else STALE="$z"; fi
+  # accept only the NEW version: it has the new page AND no longer has the profile popup file
+  if unzip -Z1 "$z" 2>/dev/null | grep -qx "$VERSION_MARKER" && ! unzip -Z1 "$z" 2>/dev/null | grep -qx "$OLD_POPUP_FILE"; then ZIP="$z"; break; else STALE="$z"; fi
 done < <(find_zip)
 
 if [ -z "$ZIP" ]; then
   if [ -n "$STALE" ]; then
-    fail "The zip I found is the OLD version (missing the new update): $STALE
+    fail "The zip I found is the OLD version (it still has the profile popup / misses the update): $STALE
        Delete it, put the NEW User_and_Admin_Plan_Update.zip in your Download folder, and run this again."
   fi
   if [ ! -d "$HOME/storage/downloads" ]; then
@@ -65,7 +67,10 @@ unzip -q -o "$ZIP" -d "$STAGE" || fail "Could not unzip the file (is the downloa
 SRC="$STAGE/BANA_SITE"
 [ -d "$SRC" ] || fail "The zip has no BANA_SITE folder."
 
-for f in package.json package-lock.json index.html vite.config.ts tsconfig.json src/main.tsx src/pages/ReelsPage.tsx src/lib/reelFit.ts \
+[ ! -e "$SRC/src/components/auth/OnboardingModal.tsx" ] || fail "this zip still contains the profile popup (OnboardingModal). Use the newest User_and_Admin_Plan_Update.zip."
+if grep -rqs "OnboardingModal" "$SRC/src"; then fail "the profile popup is still referenced in the code. Nothing was pushed."; fi
+for f in package.json package-lock.json index.html vite.config.ts tsconfig.json src/main.tsx src/App.tsx src/pages/ReelsPage.tsx src/lib/reelFit.ts \
+         src/pages/CommentsPage.tsx src/pages/AudioPage.tsx src/pages/DiscoverPage.tsx src/components/feed/StoryCarousel.tsx src/components/reels/ReelUploadModal.tsx \
          admin/package.json admin/index.html admin/src/main.tsx .github/workflows/deploy-pages.yml .github/workflows/ci-and-deploy.yml \
          scripts/build-all.mjs scripts/verify-export.mjs scripts/github-deploy-helper.mjs; do
   [ -e "$SRC/$f" ] || fail "required file is missing from the zip: $f"
@@ -121,7 +126,7 @@ CHANGED="$(git status --porcelain | wc -l | tr -d ' ')"
 say "Files changed compared with GitHub: $CHANGED"
 
 if [ "$CHANGED" -gt 0 ]; then
-  git commit -q -m "BANA update $(date '+%Y-%m-%d %H:%M'): Reels redesign, Trending row, Story cards, feed autoplay" || fail "git commit failed."
+  git commit -q -m "BANA update $(date '+%Y-%m-%d %H:%M'): Comments page, Audio page, grouped Stories, Home redesign, Reel editor, profile popup removed" || fail "git commit failed."
   say "Pushing to $SLUG ($BRANCH) ..."
   if ! git push origin "HEAD:$BRANCH" 2>"$WORK/push-error.txt"; then
     # The remote moved while we worked: rebuild on top of its newest state and try once more (still no force push).

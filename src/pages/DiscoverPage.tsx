@@ -19,6 +19,7 @@ import {
   Calendar,
   Check,
   X,
+  ChevronRight,
 } from 'lucide-react';
 import {
   collection,
@@ -81,6 +82,7 @@ export function DiscoverPage() {
   const [activeCategory, setActiveCategory] = useState<'All' | DiscoveryCategory>('All');
   const [localDistrict, setLocalDistrict] = useState('All Districts');
   const [interestsEditorOpen, setInterestsEditorOpen] = useState(false);
+  const [topicsExpanded, setTopicsExpanded] = useState(false);
 
   const [posts, setPosts] = useState<BanaPost[]>([]);
   const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
@@ -448,27 +450,33 @@ export function DiscoverPage() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Main Smart Discovery Column */}
         <div className="lg:col-span-8 space-y-5">
-          {/* Stories Carousel */}
-          <section className="rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4">
-            <StoryCarousel onAddStory={() => openComposer('story')} />
-          </section>
-
-          {/* Smart Discovery Interest Bar */}
-          <section className="rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h1 className="font-display font-bold text-sm text-neutral-950 dark:text-white">
-                  Smart Discovery
-                </h1>
-                <p className="text-[11px] text-neutral-500">
-                  Ranked by your chosen interests and authentic engagement
-                </p>
+          {/* Smart Discovery: stories row + topic filters in one card */}
+          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="font-display font-extrabold text-[19px] leading-tight text-neutral-950 dark:text-white">Smart Discovery</h1>
+                <p className="text-[13px] text-neutral-500 mt-0.5">Find what you love</p>
               </div>
-              <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTopicsExpanded((v) => !v)}
+                aria-expanded={topicsExpanded}
+                className="shrink-0 inline-flex items-center gap-0.5 text-[13px] font-semibold text-brand hover:underline min-h-[32px]"
+              >
+                {topicsExpanded ? 'Show less' : 'See all'}
+                <ChevronRight className={`w-4 h-4 transition-transform ${topicsExpanded ? 'rotate-90' : ''}`} />
+              </button>
+            </div>
+
+            <StoryCarousel variant="avatars" onAddStory={() => openComposer('story')} />
+
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-neutral-100 dark:border-neutral-800">
+              <p className="text-[11px] text-neutral-500 min-w-0 truncate">Ranked by your interests and authentic engagement</p>
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setInterestsEditorOpen((o) => !o)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs font-semibold text-neutral-800 dark:text-neutral-200 hover:bg-neutral-200/70 dark:hover:bg-neutral-700"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   Personalize ({userInterests.length})
@@ -477,19 +485,17 @@ export function DiscoverPage() {
                   type="button"
                   onClick={handleResetRecommendations}
                   title="Reset recommendations"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  aria-label="Reset recommendations"
+                  className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-700"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Reset</span>
                 </button>
               </div>
             </div>
 
             {interestsEditorOpen && (
-              <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 space-y-2">
-                <p className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                  Select topics you want to see more of:
-                </p>
+              <div className="space-y-2 rounded-xl bg-neutral-50 dark:bg-neutral-950/60 p-3">
+                <p className="text-xs font-medium text-neutral-700 dark:text-neutral-300">Select topics you want to see more of:</p>
                 <div className="flex flex-wrap gap-2">
                   {DISCOVERY_CATEGORIES.map((cat) => {
                     const active = userInterests.includes(cat);
@@ -498,10 +504,10 @@ export function DiscoverPage() {
                         key={cat}
                         type="button"
                         onClick={() => toggleInterest(cat)}
-                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                           active
-                            ? 'bg-brand border-blue-600 text-white'
-                            : 'border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                            ? 'bg-brand border-brand text-white'
+                            : 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
                         }`}
                       >
                         {active && <Check className="w-3 h-3" />}
@@ -513,33 +519,32 @@ export function DiscoverPage() {
               </div>
             )}
 
-            {/* Category filter strip */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
-              <button
-                type="button"
-                onClick={() => setActiveCategory('All')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                  activeCategory === 'All'
-                    ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
-                    : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300'
-                }`}
-              >
-                For You
-              </button>
-              {DISCOVERY_CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setActiveCategory(cat)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                    activeCategory === cat
-                      ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
-                      : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+            {/* Category filter: one scrolling row, or every topic wrapped when "See all" is open */}
+            <div
+              className={
+                topicsExpanded
+                  ? 'flex flex-wrap items-center gap-2'
+                  : 'flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4'
+              }
+            >
+              {['All', ...DISCOVERY_CATEGORIES].map((cat) => {
+                const active = activeCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setActiveCategory(cat as typeof activeCategory)}
+                    aria-pressed={active}
+                    className={`px-3.5 h-8 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+                      active
+                        ? 'bg-brand text-white'
+                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-700'
+                    }`}
+                  >
+                    {cat === 'All' ? 'For You' : cat}
+                  </button>
+                );
+              })}
             </div>
           </section>
 
@@ -568,31 +573,31 @@ export function DiscoverPage() {
           )}
 
           {/* Inline Composer Trigger */}
-          <section className="rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4 space-y-3">
-            <div className="flex items-center gap-3">
+          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm overflow-hidden">
+            <div className="flex items-center gap-3 p-4">
               <Avatar src={profile?.avatarUrl} name={profile?.displayName || 'Guest'} size="md" />
               <button
                 type="button"
                 onClick={() => openComposer('text')}
-                className="flex-1 text-left h-10 px-4 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-700/70 transition-colors"
+                className="flex-1 min-w-0 text-left h-11 px-4 rounded-full bg-neutral-100 dark:bg-neutral-800 text-[14px] text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-700/70 transition-colors truncate"
               >
                 {profile ? `What's on your mind, ${profile.displayName.split(' ')[0]}?` : 'Sign in to post to BANA...'}
               </button>
             </div>
-            <div className="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800 gap-2 overflow-x-auto no-scrollbar">
+            <div className="grid grid-cols-2 divide-x divide-neutral-100 dark:divide-neutral-800 border-t border-neutral-100 dark:border-neutral-800">
               <button
                 type="button"
                 onClick={() => openComposer('image')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 h-12 text-[13px] font-semibold text-neutral-800 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800/60 transition-colors"
               >
-                <ImageIcon className="w-4 h-4 text-brand" /> Photo
+                <ImageIcon className="w-5 h-5 text-brand" /> Photo
               </button>
               <button
                 type="button"
                 onClick={() => openComposer('video')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 h-12 text-[13px] font-semibold text-neutral-800 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800/60 transition-colors"
               >
-                <Video className="w-4 h-4 text-emerald-600" /> Video
+                <Video className="w-5 h-5 text-rose-500" /> Video
               </button>
             </div>
           </section>

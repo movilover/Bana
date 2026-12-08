@@ -11,6 +11,10 @@ import {
   RotateCcw,
   Camera,
   Music2,
+  Play,
+  Pause,
+  Scissors,
+  Send,
 } from 'lucide-react';
 import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '@/src/firebase';
@@ -50,6 +54,7 @@ import {
   startUploadTask,
   updateUploadTask,
 } from '@/src/lib/uploadTracker';
+import { ReelTrimTimeline } from '@/src/components/reels/ReelTrimTimeline';
 import { classifyUploadError, uploadErrorToText } from '@/src/lib/uploadErrors';
 import { formatFirebaseErrorMessage, logFirestoreError, OperationType } from '@/src/lib/firebaseErrors';
 
@@ -59,6 +64,8 @@ interface ReelUploadModalProps {
   onUploaded?: () => void;
   /** "Use this audio": the new reel is made with this sound (see the Audio page). */
   audio?: { id: string; title: string; sourceUrl: string } | null;
+  /** A video already picked from the device Gallery (Audio page "Use Audio"); it is loaded into the editor as soon as the modal opens. */
+  initialFile?: File | null;
 }
 
 type UploadStage =
@@ -70,7 +77,7 @@ type UploadStage =
   | 'success'
   | 'upload_failed';
 
-export function ReelUploadModal({ isOpen, onClose, onUploaded, audio }: ReelUploadModalProps) {
+export function ReelUploadModal({ isOpen, onClose, onUploaded, audio, initialFile }: ReelUploadModalProps) {
   const { firebaseUser, profile, openAuthModal } = useAuth();
   const toast = useToast();
   const [errorRetryable, setErrorRetryable] = useState(true);
@@ -94,6 +101,13 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio }: ReelUplo
   const [lastIntendedDraft, setLastIntendedDraft] = useState(false);
 
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [trimStart, setTrimStart] = useState(0);
+  const [trimEnd, setTrimEnd] = useState(0);
+  const [previewTime, setPreviewTime] = useState(0);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const selectVideoRef = useRef<(f: File | null) => void>(() => {});
+  const consumedInitialRef = useRef<File | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const videoPreviewUrl = useMemo(() => (videoFile ? URL.createObjectURL(videoFile) : null), [videoFile]);
@@ -114,6 +128,14 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio }: ReelUplo
     };
   }, [thumbPreviewUrl]);
 
+  // A video chosen in the Gallery before the editor opened: load it once (the selected audio stays in `audio`).
+  useEffect(() => {
+    if (isOpen && initialFile && consumedInitialRef.current !== initialFile) {
+      consumedInitialRef.current = initialFile;
+      selectVideoRef.current(initialFile);
+    }
+  }, [isOpen, initialFile]);
+
   if (!isOpen) return null;
 
   const isVerifiedAccount = Boolean(
@@ -121,11 +143,17 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio }: ReelUplo
       (firebaseUser.emailVerified || firebaseUser.providerData.some((p) => p.providerId === 'google.com'))
   );
 
+  const isTrimmed = Boolean(inspection) && (trimStart > 0.05 || trimEnd < (inspection?.durationSeconds || 0) - 0.05);
+
   const resetAll = () => {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setVideoFile(null);
     setInspection(null);
+    setTrimStart(0);
+    setTrimEnd(0);
+    setPreviewTime(0);
+    setPreviewPlaying(false);
     setCustomThumbFile(null);
     setCaptionsFile(null);
     setTitle('');
@@ -149,6 +177,9 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio }: ReelUplo
       const result = await inspectAndValidateVideo(file);
       setVideoFile(file);
       setInspection(result);
+      setTrimStart(0);
+      setTrimEnd(result.durationSeconds);
+      setPreviewTime(0);
       setStage('idle');
     } catch (err: any) {
       setVideoFile(null);
@@ -156,6 +187,10 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio }: ReelUplo
       setStage('upload_failed');
       setErrorMsg(err?.message || 'Could not validate selected video.');
     }
+  };
+
+  selectVideoRef.current = (f) => {
+    void handleVideoSelected(f);
   };
 
   const handleUploadSubmit = async (asDraft: boolean) => {
@@ -282,6 +317,7 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio }: ReelUplo
         category,
         soundName: audio ? audio.title : soundName.trim() || 'Original Audio',
         ...(audio ? { audioId: audio.id, audioSourceUrl: audio.sourceUrl } : {}),
+        ...(isTrimmed ? { trimStartSeconds: Math.round(trimStart * 10) / 10, trimEndSeconds: Math.round(trimEnd * 10) / 10 } : {}),
         hashtags,
         visibility,
         status: asDraft ? 'draft' : 'active',
@@ -344,8 +380,8 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio }: ReelUplo
   return (
     <ModalShell
       icon={Film}
-      title="Upload Reel"
-      subtitle="MP4, WebM or MOV · up to 150 MB"
+      title="New Reel"
+      subtitle="Edit, add a caption and share"
       onClose={() => {
         // Closing during an upload keeps it running; progress stays visible in the upload status card.
         if (busy) toast.info('Upload continues in the background. Keep BANA open until it finishes.');
@@ -369,7 +405,7 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio }: ReelUplo
             Save Draft
           </button>
           <button type="button" disabled={!canSubmit} onClick={() => handleUploadSubmit(false)} className={btnPrimary}>
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             Publish Reel
           </button>
         </>
@@ -406,97 +442,156 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio }: ReelUplo
         </div>
       )}
 
-      {/* 1. Video upload */}
+      {/* 1. Reel editor: preview, selected audio, tools and trim */}
       <div className="space-y-3">
-        {videoPreviewUrl ? (
-          <>
-            <div className="aspect-[9/16] max-h-[360px] mx-auto rounded-2xl bg-neutral-950 border border-neutral-200 dark:border-neutral-800 overflow-hidden">
-              <video
-                ref={previewVideoRef}
-                src={videoPreviewUrl}
-                poster={thumbPreviewUrl || undefined}
-                controls
-                playsInline
-                className="w-full h-full object-contain bg-black"
+        {videoPreviewUrl && inspection ? (
+          <div className="rounded-2xl bg-neutral-950 text-white p-3 space-y-3">
+            <div className="flex gap-3">
+              <div className="relative mx-auto w-[168px] sm:w-[190px] aspect-[9/16] max-h-[300px] rounded-xl overflow-hidden bg-black shrink-0">
+                <video
+                  ref={previewVideoRef}
+                  src={videoPreviewUrl}
+                  poster={thumbPreviewUrl || undefined}
+                  playsInline
+                  muted={Boolean(audio)}
+                  onClick={() => {
+                    const v = previewVideoRef.current;
+                    if (!v) return;
+                    if (v.paused) {
+                      if (v.currentTime < trimStart || v.currentTime >= trimEnd) v.currentTime = trimStart;
+                      void v.play();
+                    } else v.pause();
+                  }}
+                  onPlay={() => {
+                    setPreviewPlaying(true);
+                    const a = previewAudioRef.current;
+                    if (a && audio) {
+                      try {
+                        a.currentTime = previewVideoRef.current?.currentTime || 0;
+                      } catch {
+                        /* not seekable yet */
+                      }
+                      void a.play().catch(() => {});
+                    }
+                  }}
+                  onPause={() => {
+                    setPreviewPlaying(false);
+                    previewAudioRef.current?.pause();
+                  }}
+                  onTimeUpdate={(e) => {
+                    const v = e.currentTarget;
+                    setPreviewTime(v.currentTime);
+                    if (trimEnd > 0 && v.currentTime >= trimEnd) {
+                      v.currentTime = trimStart;
+                      if (previewAudioRef.current) previewAudioRef.current.currentTime = trimStart;
+                    }
+                  }}
+                  className="w-full h-full object-contain bg-black cursor-pointer"
+                />
+                {audio && <audio ref={previewAudioRef} src={audio.sourceUrl} preload="auto" className="hidden" />}
+                {!previewPlaying && (
+                  <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <span className="h-12 w-12 rounded-full bg-black/55 backdrop-blur-sm flex items-center justify-center">
+                      <Play className="w-6 h-6 fill-white ml-0.5" />
+                    </span>
+                  </span>
+                )}
+                {previewPlaying && (
+                  <span className="absolute top-2 right-2 h-7 w-7 rounded-full bg-black/55 flex items-center justify-center pointer-events-none">
+                    <Pause className="w-3.5 h-3.5 fill-white" />
+                  </span>
+                )}
+                <span className="absolute left-2 bottom-2 right-2 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-medium pointer-events-none">
+                  <Music2 className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{audio ? audio.title : soundName.trim() || 'Original Audio'}</span>
+                </span>
+              </div>
+
+              {/* Tool rail */}
+              <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-1 gap-2">
+                  <label className="flex items-center gap-2 h-10 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold cursor-pointer">
+                    <Upload className="w-4 h-4" /> Change video
+                    <input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={(e) => handleVideoSelected(e.target.files?.[0] || null)} className="hidden" />
+                  </label>
+                  <label className="flex items-center gap-2 h-10 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold cursor-pointer">
+                    <ImageIcon className="w-4 h-4" /> {customThumbFile ? 'Change cover' : 'Custom cover'}
+                    <input type="file" accept="image/*" onChange={(e) => setCustomThumbFile(e.target.files?.[0] || null)} className="hidden" />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!previewVideoRef.current) return;
+                      const frame = await captureFrameFromVideoElement(previewVideoRef.current);
+                      if (frame) {
+                        setCustomThumbFile(frame);
+                        toast.info('Cover captured from the current frame.');
+                      }
+                    }}
+                    className="flex items-center gap-2 h-10 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold"
+                  >
+                    <Camera className="w-4 h-4" /> Use this frame
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!isTrimmed}
+                    onClick={() => {
+                      setTrimStart(0);
+                      setTrimEnd(inspection.durationSeconds);
+                    }}
+                    className="flex items-center gap-2 h-10 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold disabled:opacity-40"
+                  >
+                    <RotateCcw className="w-4 h-4" /> Reset trim
+                  </button>
+                </div>
+                <div className="text-[11px] text-neutral-400 font-mono tabular-nums flex flex-wrap gap-x-2">
+                  <span>{inspection.aspectRatio}</span>·<span>{inspection.width}×{inspection.height}</span>·<span>{(inspection.sizeBytes / (1024 * 1024)).toFixed(1)} MB</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-neutral-200">
+                <Scissors className="w-3.5 h-3.5" /> Trim
+                <span className="font-normal text-neutral-400">· viewers see only the selected part</span>
+              </p>
+              <ReelTrimTimeline
+                videoUrl={videoPreviewUrl}
+                duration={inspection.durationSeconds}
+                start={trimStart}
+                end={trimEnd || inspection.durationSeconds}
+                current={previewTime}
+                onChange={(a, b) => {
+                  setTrimStart(a);
+                  setTrimEnd(b);
+                }}
+                onSeek={(t) => {
+                  if (previewVideoRef.current) previewVideoRef.current.currentTime = t;
+                  setPreviewTime(t);
+                }}
               />
             </div>
 
-            {inspection && (
-              <div className="space-y-1.5">
-                <div className="text-[11px] text-neutral-600 dark:text-neutral-400 flex flex-wrap items-center justify-center gap-2 font-mono tabular-nums">
-                  <span>{inspection.aspectRatio}</span>
-                  <span>·</span>
-                  <span>{inspection.width}×{inspection.height}</span>
-                  <span>·</span>
-                  <span>{formatDurationClock(inspection.durationSeconds)}</span>
-                  <span>·</span>
-                  <span>{(inspection.sizeBytes / (1024 * 1024)).toFixed(1)} MB</span>
-                </div>
-                {FIREBASE_PLAN_MODE === 'spark' &&
-                  inspection.sizeBytes > SPARK_RECOMMENDED_VIDEO_MB * 1024 * 1024 && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl px-2.5 py-1.5 text-center">
-                      Original resolution preserved ({(inspection.sizeBytes / (1024 * 1024)).toFixed(1)} MB). Ensure Cloudflare R2 / primary bucket has quota capacity.
-                    </p>
-                  )}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <label className={`${btnSecondary} !min-h-[40px] !text-xs cursor-pointer`}>
-                <Upload className="w-4 h-4" />
-                Change Video
-                <input
-                  type="file"
-                  accept="video/mp4,video/webm,video/quicktime"
-                  onChange={(e) => handleVideoSelected(e.target.files?.[0] || null)}
-                  className="hidden"
-                />
-              </label>
-              <label className={`${btnSecondary} !min-h-[40px] !text-xs cursor-pointer`}>
-                <ImageIcon className="w-4 h-4" />
-                {customThumbFile ? 'Change Cover' : 'Custom Cover'}
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setCustomThumbFile(e.target.files?.[0] || null)}
-                  className="hidden"
-                />
-              </label>
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!previewVideoRef.current) return;
-                  const frame = await captureFrameFromVideoElement(previewVideoRef.current);
-                  if (frame) {
-                    setCustomThumbFile(frame);
-                    toast.info('Thumbnail captured from current video frame.');
-                  }
-                }}
-                className={`${btnSecondary} !min-h-[40px] !text-xs`}
-              >
-                <Camera className="w-4 h-4" />
-                Use Frame
-              </button>
-            </div>
+            {FIREBASE_PLAN_MODE === 'spark' &&
+              inspection.sizeBytes > SPARK_RECOMMENDED_VIDEO_MB * 1024 * 1024 && (
+                <p className="text-[11px] text-amber-300 bg-amber-950/40 border border-amber-800 rounded-xl px-2.5 py-1.5 text-center">
+                  Original resolution preserved ({(inspection.sizeBytes / (1024 * 1024)).toFixed(1)} MB). Ensure Cloudflare R2 / primary bucket has quota capacity.
+                </p>
+              )}
 
             {thumbPreviewUrl && (
-              <div className="flex items-center gap-3 p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900">
+              <div className="flex items-center gap-3 p-2 rounded-xl bg-white/10">
                 <img src={thumbPreviewUrl} alt="Selected thumbnail" className="h-12 w-9 rounded-lg object-cover" />
                 <div className="flex-1 min-w-0 text-xs">
-                  <p className="font-semibold truncate">Custom Cover Selected</p>
-                  <p className="text-neutral-500">Ready for upload</p>
+                  <p className="font-semibold truncate">Custom cover selected</p>
+                  <p className="text-neutral-400">Ready for upload</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setCustomThumbFile(null)}
-                  aria-label="Remove custom cover"
-                  className="h-9 w-9 flex items-center justify-center text-neutral-500 hover:text-brand"
-                >
+                <button type="button" onClick={() => setCustomThumbFile(null)} aria-label="Remove custom cover" className="h-9 w-9 flex items-center justify-center text-neutral-300 hover:text-white">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             )}
-          </>
+          </div>
         ) : (
           <Dropzone
             title="Select Video File"

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { MidRollAd } from '@/src/components/ads/MidRollAd';
 import { TEXT_THEME_MAX_CHARS, getTextPostTheme, textPostFontClass } from '@/src/lib/textPostThemes';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   MessageCircle,
   Share2,
@@ -142,6 +142,7 @@ export function PostCard({
   onAdjustInterest,
 }: PostCardProps) {
   const { firebaseUser, profile, openAuthModal } = useAuth();
+  const navigate = useNavigate();
   const toast = useToast();
   const [userReaction, setUserReaction] = useState<ReactionType | null>(null);
   const [reactionsOpen, setReactionsOpen] = useState(false);
@@ -1202,7 +1203,7 @@ export function PostCard({
 
           <button
             type="button"
-            onClick={() => setShowComments((s) => !s)}
+            onClick={() => navigate(`/comments/post/${post.id}`)}
             className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white min-h-[38px] transition-colors"
           >
             <MessageCircle className="w-4 h-4" />
