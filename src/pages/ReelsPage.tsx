@@ -57,6 +57,7 @@ import { BanaLogo } from '@/src/components/common/BanaLogo';
 import { LiveVerifiedBadge } from '@/src/components/common/LiveVerifiedBadge';
 import { ReelUploadModal } from '@/src/components/reels/ReelUploadModal';
 import { ReelCommentsPanel } from '@/src/components/reels/ReelCommentsPanel';
+import { useLiveCommentCount } from '@/src/lib/commentLive';
 import { ReportDialog } from '@/src/components/common/ReportDialog';
 import { useVideoWatchTracker } from '@/src/lib/useVideoWatchTracker';
 import { getSeenKeys, rankReelsWithDistribution, recordVideoFeedback, type ReelDistribution } from '@/src/lib/videoDistribution';
@@ -172,6 +173,8 @@ function ReelSlide({
   // change live without refreshing. (No fake numbers: these are the values stored on the reel.)
   const [liveCounts, setLiveCounts] = useState<{ comments: number; shares: number; saves: number } | null>(null);
   const lastLikeAtRef = useRef(0);
+  // Real comment count (the stored counter is not maintained on the Spark plan).
+  const shownComments = useLiveCommentCount(reel.id, liveCounts?.comments ?? reel.commentsCount, liveCounts?.comments, isActive);
   useEffect(() => {
     setLiveCounts(null);
     if (!isActive) return;
@@ -717,7 +720,7 @@ function ReelSlide({
             <MessageCircle className="w-7 h-7" />
           </span>
           <span className="text-[12px] font-semibold tabular-nums drop-shadow">
-            {formatCompactNumber(liveCounts?.comments ?? reel.commentsCount)}
+            {formatCompactNumber(shownComments)}
           </span>
         </button>
 

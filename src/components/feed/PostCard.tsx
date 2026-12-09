@@ -70,6 +70,7 @@ import { PostMediaLayout } from '@/src/components/feed/PostMediaLayout';
 import { CommentSkeleton, ErrorNotice } from '@/src/components/common/Skeletons';
 import { useMyCommentReactions, writeCommentReaction } from '@/src/lib/commentReactions';
 import { useLiveCommentCount } from '@/src/lib/commentLive';
+import { ReelCommentsPanel } from '@/src/components/reels/ReelCommentsPanel';
 import { useOnReconnect } from '@/src/lib/connectivity';
 import { ShareToMessengerModal } from '@/src/components/feed/ShareToMessengerModal';
 import { FullscreenVideoModal } from '@/src/components/feed/FullscreenVideoModal';
@@ -163,6 +164,7 @@ export function PostCard({
 
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [showComments, setShowComments] = useState(false);
+  const [videoCommentsOpen, setVideoCommentsOpen] = useState(false);
   const [commentLimit, setCommentLimit] = useState(30);
   const [videoFallbackActive, setVideoFallbackActive] = useState(false);
   const postVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -1206,7 +1208,7 @@ export function PostCard({
 
           <button
             type="button"
-            onClick={() => navigate(`/comments/post/${post.id}`)}
+            onClick={() => (post.type === 'video' ? setVideoCommentsOpen(true) : navigate(`/comments/post/${post.id}`))}
             className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white min-h-[38px] transition-colors"
           >
             <MessageCircle className="w-4 h-4" />
@@ -1490,6 +1492,10 @@ export function PostCard({
       onClose={() => setShareModalOpen(false)}
       onShared={() => setSharesCount((s) => s + 1)}
     />
+
+    {videoCommentsOpen && (
+      <ReelCommentsPanel reel={{ id: post.id }} targetType="post" overlay onClose={() => setVideoCommentsOpen(false)} />
+    )}
 
     {post.type === 'video' && post.mediaUrls?.[0] && (
       <FullscreenVideoModal

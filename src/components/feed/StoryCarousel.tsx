@@ -37,7 +37,8 @@ import { Avatar } from '@/src/components/common/Avatar';
 import { onUploadCompleted, useUploadTasks } from '@/src/lib/uploadTracker';
 import { useOnReconnect } from '@/src/lib/connectivity';
 import { ConfirmDialog } from '@/src/components/common/ConfirmDialog';
-import { ReactionPickerButton } from '@/src/components/feed/ReactionBar';
+import { getReactionMeta } from '@/src/components/feed/ReactionBar';
+import { StoryReactionBar } from '@/src/components/feed/StoryReactionBar';
 import { formatRelativeTime } from '@/src/lib/mediaUtils';
 import { logFirestoreError, OperationType } from '@/src/lib/firebaseErrors';
 import { getDocsWithIndexFallback, sortByCreatedAtDesc } from '@/src/lib/firestoreQuery';
@@ -111,6 +112,8 @@ export function StoryCarousel({
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const [userReaction, setUserReaction] = useState<ReactionType | null>(null);
+  const [reactionCounts, setReactionCounts] = useState<Partial<Record<ReactionType, number>> | null>(null);
+  const reactBusyRef = React.useRef(false);
   const [replyText, setReplyText] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -278,6 +281,30 @@ export function StoryCarousel({
     }
   }, [activeIndex, openStoryAt]);
 
+  // Real reaction totals for the story on screen (read from the saved reactions, not a stored counter).
+  const activeStoryId = activeStory?.id;
+  useEffect(() => {
+    setReactionCounts(null);
+    if (!activeStoryId) return;
+    let cancelled = false;
+    getDocs(query(collection(db, 'postLikes'), where('targetId', '==', activeStoryId), limit(500)))
+      .then((snap) => {
+        if (cancelled) return;
+        const next: Partial<Record<ReactionType, number>> = {};
+        snap.forEach((d) => {
+          const t = ((d.data() as { reactionType?: ReactionType }).reactionType || 'love') as ReactionType;
+          next[t] = (next[t] || 0) + 1;
+        });
+        setReactionCounts(next);
+      })
+      .catch(() => {
+        if (!cancelled) setReactionCounts(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeStoryId]);
+
   useEffect(() => {
     if (!activeStory || !firebaseUser) {
       setUserReaction(null);
@@ -326,15 +353,30 @@ export function StoryCarousel({
     return () => window.removeEventListener('keydown', onKey);
   }, [activeIndex, confirmDeleteOpen, goNext, goPrev]);
 
-  const reactToStory = async (reaction: ReactionType) => {
+  /**
+   * Saves the viewer's single reaction on the story (one document per user and story, so a user can never have two).
+   * mode 'toggle' = a quick tap (tapping your current reaction removes it); 'set' = a hold (keeps / changes it).
+   */
+  const reactToStory = async (reaction: ReactionType, mode: 'toggle' | 'set' = 'toggle') => {
     if (!firebaseUser) {
       openAuthModal('Sign in to react to stories.');
       return;
     }
-    if (!activeStory) return;
-    const isRemoving = userReaction === reaction;
+    if (!activeStory || reactBusyRef.current) return;
+    const previous = userReaction;
+    const isRemoving = mode === 'toggle' && previous === reaction;
+    if (!isRemoving && previous === reaction) return; // a hold on the reaction you already have changes nothing
     const nextReaction = isRemoving ? null : reaction;
+    reactBusyRef.current = true;
     setUserReaction(nextReaction);
+    const bump = (counts: Partial<Record<ReactionType, number>> | null) => {
+      if (!counts) return counts;
+      const n = { ...counts };
+      if (previous) n[previous] = Math.max(0, (n[previous] || 0) - 1);
+      if (nextReaction) n[nextReaction] = (n[nextReaction] || 0) + 1;
+      return n;
+    };
+    setReactionCounts(bump);
 
     const ref = doc(db, 'postLikes', `${activeStory.id}_${firebaseUser.uid}`);
     try {
@@ -350,7 +392,17 @@ export function StoryCarousel({
         await deleteDoc(ref);
       }
     } catch {
-      setUserReaction(userReaction);
+      setUserReaction(previous);
+      setReactionCounts((c) => {
+        if (!c) return c;
+        const n = { ...c };
+        if (nextReaction) n[nextReaction] = Math.max(0, (n[nextReaction] || 0) - 1);
+        if (previous) n[previous] = (n[previous] || 0) + 1;
+        return n;
+      });
+      toast.error('Could not save your reaction. Please try again.');
+    } finally {
+      reactBusyRef.current = false;
     }
   };
 
@@ -770,37 +822,42 @@ export function StoryCarousel({
             </div>
 
             {/* Bottom Caption, Reply Input & Reaction Bar */}
-            <div className="absolute inset-x-0 bottom-0 z-20 p-4 bg-gradient-to-t from-black/90 via-black/65 to-transparent space-y-2.5 text-white">
-              <div className="flex items-center justify-between gap-3">
+            <div className="absolute inset-x-0 bottom-0 z-20 px-4 pt-10 pb-[max(1rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-black/90 via-black/60 to-transparent space-y-2.5 text-white">
+              <div className="flex items-end justify-between gap-3">
                 <div className="min-w-0">
                   {activeStory.mediaType !== 'text' && activeStory.caption && (
                     <p className="text-sm mb-1 line-clamp-2">{activeStory.caption}</p>
                   )}
-                  <p className="inline-flex items-center gap-1 text-xs text-white/75 font-mono tabular-nums">
-                    <Eye className="w-3.5 h-3.5" /> {activeStory.viewsCount || 0} views
+                  <p className="inline-flex items-center gap-2 text-xs text-white/80 font-mono tabular-nums">
+                    <span className="inline-flex items-center gap-1">
+                      <Eye className="w-3.5 h-3.5" /> {activeStory.viewsCount || 0}
+                    </span>
+                    {reactionCounts && Object.values(reactionCounts).some((n) => (n || 0) > 0) && (
+                      <span className="inline-flex items-center gap-1" aria-label="Story reactions">
+                        {(Object.entries(reactionCounts) as [ReactionType, number][])
+                          .filter(([, n]) => n > 0)
+                          .sort((x, y) => y[1] - x[1])
+                          .slice(0, 3)
+                          .map(([t]) => (
+                            <span key={t} className="font-sans text-[13px] leading-none">
+                              {getReactionMeta(t).emoji}
+                            </span>
+                          ))}
+                        {Object.values(reactionCounts).reduce((x, y) => x + (y || 0), 0)}
+                      </span>
+                    )}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <ReactionPickerButton
-                    variant="overlay"
-                    currentReaction={userReaction}
-                    totalCount={0}
-                    onSelect={reactToStory}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => reactToStory('love')}
-                    className={`h-9 px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-medium transition-colors ${
-                      userReaction
-                        ? 'bg-rose-600 text-white'
-                        : 'bg-white/15 hover:bg-white/25 text-white'
-                    }`}
-                  >
-                    <Heart className={`w-4 h-4 ${userReaction ? 'fill-current' : ''}`} />
-                    {userReaction ? 'Reacted' : 'Love'}
-                  </button>
-                </div>
               </div>
+
+              <StoryReactionBar
+                current={userReaction}
+                counts={reactionCounts}
+                signedIn={Boolean(firebaseUser)}
+                onNeedAuth={() => openAuthModal('Sign in to react to stories.')}
+                onCommit={reactToStory}
+                onHoldChange={(h) => setPaused(h)}
+              />
 
               <form onSubmit={handleSendStoryReply} className="flex items-center gap-2">
                 <input
@@ -808,16 +865,16 @@ export function StoryCarousel({
                   value={replyText}
                   onFocus={() => setPaused(true)}
                   onChange={(e) => setReplyText(e.target.value)}
-                  placeholder={`Reply to ${activeStory.authorName}...`}
-                  className="flex-1 h-9 rounded-full border border-white/25 bg-white/10 backdrop-blur-sm px-3.5 text-xs text-white placeholder:text-white/60 focus:outline-none focus:border-white/50"
+                  placeholder="Send a message…"
+                  className="flex-1 h-11 rounded-full bg-white/15 backdrop-blur-sm px-4 text-sm text-white placeholder:text-white/70 focus:outline-none focus:bg-white/20"
                 />
                 <button
                   type="submit"
                   disabled={sendingReply || !replyText.trim()}
                   aria-label="Send story reply"
-                  className="h-9 w-9 rounded-full bg-brand hover:bg-brand-hover text-white flex items-center justify-center disabled:opacity-50"
+                  className="h-11 w-11 rounded-full bg-brand hover:bg-brand-hover text-white flex items-center justify-center disabled:opacity-40"
                 >
-                  <Send className="w-3.5 h-3.5" />
+                  <Send className="w-4 h-4" />
                 </button>
               </form>
             </div>

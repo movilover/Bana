@@ -207,3 +207,12 @@
 }
 .bana-confetti { opacity: 0; animation: banaConfetti 1500ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .bana-confetti { animation: none; opacity: 0; } }
+
+/* Comments bottom sheet entrance (ReelCommentsPanel) */
+@keyframes bana-sheet-up {
+  from { transform: translateY(32px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="bana-sheet-up"] { animation: none !important; }
+}

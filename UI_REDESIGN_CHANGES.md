@@ -11,3 +11,12 @@ reaction documents were saved, but the numbers shown came from the stale counter
 Known limits: see the chat summary.
 
 Update: the "Complete Your BANA Profile" onboarding popup was removed (OnboardingModal.tsx deleted, its render removed from App.tsx). No other file referenced it.
+
+Update 3: Comments sheet + Story reactions
+- ReelCommentsPanel restyled to the reference (white bottom sheet, drag handle, "Comments (N)" + close, Love/Reply/Delete row, reaction icon + count, rounded input with emoji, mic, blue send). Voice comments, dislike, report, emoji tray and swipe-to-close are unchanged. It now also serves feed videos (targetType="post", overlay).
+- FullscreenVideoModal: its duplicate comment drawer was replaced by the same sheet (duplicate listeners removed).
+- PostCard: Comment on a video post opens the sheet; other posts still open /comments/post/:id.
+- Comment counts and per-comment reaction totals are read from the real saved documents (src/lib/commentLive.ts), so they survive refresh.
+- Replies to a reply attach to the top-level comment.
+- StoryReactionBar (new): 7 reactions, press-and-hold floating animation, saves one reaction per user to the existing postLikes document.
+- ReelsPage: only the comment counter now uses the live count; the video player is untouched.

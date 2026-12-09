@@ -1,7 +1,7 @@
 import { submitReport } from '@/src/lib/reports';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Send, Mic, Flag, Trash2, ThumbsUp, ThumbsDown, Smile } from 'lucide-react';
+import { X, Send, Mic, Flag, ThumbsUp, ThumbsDown, Smile, Heart } from 'lucide-react';
 import { LiveVerifiedBadge } from '@/src/components/common/LiveVerifiedBadge';
 import {
   addDoc,
@@ -30,7 +30,8 @@ import { useToast } from '@/src/contexts/ToastContext';
 import type { BanaComment, BanaReel, BanaVoiceComment } from '@/src/types/bana';
 import { Avatar } from '@/src/components/common/Avatar';
 import { CommentSkeleton, ErrorNotice } from '@/src/components/common/Skeletons';
-import { ReactionPickerButton } from '@/src/components/feed/ReactionBar';
+import { ReactionPickerButton, getReactionMeta } from '@/src/components/feed/ReactionBar';
+import { fetchLiveCommentCount, notifyCommentsChanged, topReactionTypes, useCommentReactionStats } from '@/src/lib/commentLive';
 import { useMyCommentReactions, writeCommentReaction } from '@/src/lib/commentReactions';
 import type { ReactionType } from '@/src/types/bana';
 import { VoicePlayer, VoiceRecorder } from '@/src/components/voice/VoiceRecorderAndPlayer';
@@ -42,11 +43,17 @@ import {
 } from '@/src/lib/comments';
 
 interface ReelCommentsPanelProps {
-  reel: BanaReel | null;
+  /** Only `id` is needed, so a feed video post can use the same sheet: `{ id: post.id }`. */
+  reel: Pick<BanaReel, 'id'> | null;
   onClose: () => void;
+  /** 'reel' (default) or 'post' for comments on a normal feed video. */
+  targetType?: 'reel' | 'post';
+  /** Always render as a centered bottom sheet over the page (feed video / fullscreen video). Reels keeps its side panel on desktop. */
+  overlay?: boolean;
 }
 
-export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
+export function ReelCommentsPanel({ reel, onClose, targetType = 'reel', overlay = false }: ReelCommentsPanelProps) {
+  const noun = targetType === 'reel' ? 'Reel' : 'video';
   const { firebaseUser, profile, openAuthModal } = useAuth();
   const toast = useToast();
 
@@ -61,6 +68,11 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
     comments.map((c) => c.id)
   );
   const reactBusy = React.useRef<Set<string>>(new Set());
+  // Real reaction totals + comment count (the stored counters are not maintained on the Spark plan).
+  const { stats: reactionStats, loaded: statsLoaded, refresh: refreshStats, adjust: adjustStats } = useCommentReactionStats(
+    comments.map((c) => c.id)
+  );
+  const [liveTotal, setLiveTotal] = useState<number | null>(null);
   const [commentInput, setCommentInput] = useState('');
   const [replyTo, setReplyTo] = useState<BanaComment | null>(null);
   const [showVoiceRec, setShowVoiceRec] = useState(false);
@@ -141,6 +153,17 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
     return unsub;
   }, [reel?.id, firebaseUser?.uid]);
 
+  useEffect(() => {
+    if (!reel) return;
+    let cancelled = false;
+    fetchLiveCommentCount(reel.id).then((n) => {
+      if (!cancelled && n !== null) setLiveTotal(n);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [reel?.id, comments.length]);
+
   if (!reel) return null;
 
   const topComments = comments.filter((c) => !c.parentCommentId);
@@ -155,7 +178,7 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
   const handleSendComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!firebaseUser || !profile) {
-      openAuthModal('Sign in to comment on this Reel.');
+      openAuthModal(`Sign in to comment on this ${noun}.`);
       return;
     }
     if (!commentInput.trim()) return;
@@ -168,16 +191,17 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
 
     try {
       await createHardenedComment({
-        targetType: 'reel',
+        targetType,
         targetId: reel.id,
         authorId: firebaseUser.uid,
         authorUsername: profile.username,
         authorName: profile.displayName,
         authorAvatar: profile.avatarUrl || '',
         content: text,
-        parentCommentId: parent?.id,
+        parentCommentId: parent ? parent.parentCommentId || parent.id : undefined,
         replyToUsername: parent?.authorUsername,
       });
+      notifyCommentsChanged(reel.id);
     } catch (err: any) {
       if (err?.message !== 'Duplicate submission ignored.') {
         toast.error('Failed to post comment. Ensure your email is verified.');
@@ -196,13 +220,16 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
     const next = previous === reaction ? null : reaction;
     const delta = !previous && next ? 1 : previous && !next ? -1 : 0;
     setMyReaction(c.id, next);
+    adjustStats(c.id, previous, next, c.likesCount || 0);
     setComments((prev) =>
       prev.map((item) => (item.id === c.id ? { ...item, likesCount: Math.max(0, (item.likesCount || 0) + delta) } : item))
     );
     try {
       await writeCommentReaction({ commentId: c.id, uid: firebaseUser.uid, previous, next });
+      void refreshStats();
     } catch {
       setMyReaction(c.id, previous);
+      void refreshStats();
       setComments((prev) =>
         prev.map((item) => (item.id === c.id ? { ...item, likesCount: Math.max(0, (item.likesCount || 0) - delta) } : item))
       );
@@ -232,7 +259,7 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
         await setDoc(ref, {
           commentId: c.id,
           targetId: reel.id,
-          targetType: 'reel',
+          targetType,
           userId: firebaseUser.uid,
           createdAt: serverTimestamp(),
         });
@@ -252,7 +279,7 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
       return;
     }
     await submitReport({
-      reporterId: firebaseUser.uid, targetType, targetId, reason: 'Comment moderation review', details: `Reported on Reel ${reel.id}`,
+      reporterId: firebaseUser.uid, targetType, targetId, reason: 'Comment moderation review', details: `Reported on ${noun} ${reel.id}`,
     })
       .then((o) => (o === 'duplicate' ? toast.info('You already reported this comment.') : toast.info('Comment reported for moderation review.')))
       .catch(() => toast.error('Could not submit report.'));
@@ -262,57 +289,41 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
     const isOwner = firebaseUser?.uid === c.authorId;
     const removed = c.deletionStatus === 'soft_deleted';
     const dis = dislikes[c.id];
-    const likeTotal = c.likesCount || 0;
+    const likeTotal = statsLoaded && reactionStats[c.id] ? reactionStats[c.id].total : c.likesCount || 0;
+    const top = topReactionTypes(reactionStats[c.id], 1)[0] || 'like';
     return (
-      <div key={c.id} className="flex items-start gap-2.5">
+      <div key={c.id} className="flex items-start gap-3" data-testid="reel-comment-row">
         <Link to={`/profile/${c.authorUsername}`} className="shrink-0 mt-0.5">
-          <Avatar src={c.authorAvatar} name={c.authorName} size={isReply ? 'xs' : 'sm'} />
+          <Avatar src={c.authorAvatar} name={c.authorName} size={isReply ? 'xs' : 'md'} />
         </Link>
         <div className="flex-1 min-w-0">
-          <div className="flex items-start gap-1.5">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 min-w-0 text-[13px]">
-                <Link to={`/profile/${c.authorUsername}`} className="font-bold truncate hover:underline">
-                  {c.authorName}
-                </Link>
-                <LiveVerifiedBadge uid={c.authorId} size={12} />
-              </div>
-              <p
-                className={`text-[13.5px] leading-snug break-words ${
-                  removed || c.moderationStatus === 'removed' ? 'italic text-neutral-400' : 'text-neutral-800 dark:text-neutral-200'
-                }`}
-              >
-                {c.replyToUsername && !removed && <span className="text-brand font-semibold mr-1">@{c.replyToUsername}</span>}
-                {formatVisibleCommentText(c)}
-              </p>
-            </div>
-            {isOwner && !removed ? (
-              <button
-                type="button"
-                onClick={() =>
-                  softDeleteComment(c, firebaseUser!.uid, comments.some((r) => r.parentCommentId === c.id))
-                    .then(() => toast.info('Comment removed (recoverable by moderators).'))
-                    .catch(() => toast.error('Could not delete comment.'))
-                }
-                aria-label="Delete own comment"
-                className="p-1.5 text-neutral-400 hover:text-rose-600"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            ) : (
+          <div className="flex items-center gap-1.5 min-w-0 text-[14px] leading-tight">
+            <Link to={`/profile/${c.authorUsername}`} className="font-bold truncate hover:underline">
+              {c.authorName}
+            </Link>
+            <LiveVerifiedBadge uid={c.authorId} size={12} />
+            <span className="text-[12.5px] font-normal text-neutral-400 shrink-0">{formatRelativeTime(c.createdAt)}</span>
+            {!isOwner && !removed && (
               <button
                 type="button"
                 onClick={() => handleReportComment('comment', c.id)}
                 aria-label="Report comment"
-                className="p-1.5 text-neutral-300 hover:text-amber-600"
+                className="ml-auto p-1.5 text-neutral-300 hover:text-amber-600"
               >
                 <Flag className="w-3 h-3" />
               </button>
             )}
           </div>
+          <p
+            className={`mt-0.5 text-[15px] leading-snug break-words ${
+              removed || c.moderationStatus === 'removed' ? 'italic text-neutral-400' : 'text-neutral-900 dark:text-neutral-100'
+            }`}
+          >
+            {c.replyToUsername && !removed && <span className="text-brand font-semibold mr-1">@{c.replyToUsername}</span>}
+            {formatVisibleCommentText(c)}
+          </p>
 
-          <div className="flex items-center gap-4 mt-0.5 text-[12px] font-medium text-neutral-500">
-            <span className="font-normal">{formatRelativeTime(c.createdAt)}</span>
+          <div className="flex items-center gap-3 mt-1 text-[13.5px] font-semibold text-neutral-500">
             {!removed && (
               <>
                 <ReactionPickerButton
@@ -324,36 +335,65 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
                     void handleCommentReaction(c, r);
                   }}
                 />
+                {!isReply && (
+                  <>
+                    <span className="h-3.5 w-px bg-neutral-300 dark:bg-neutral-700" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplyTo(c);
+                        inputRef.current?.focus();
+                      }}
+                      className="min-h-[32px] text-brand hover:underline"
+                    >
+                      Reply
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => void toggleDislike(c)}
                   aria-label={dis?.mine ? 'Remove dislike' : 'Dislike'}
                   aria-pressed={Boolean(dis?.mine)}
-                  className={`inline-flex items-center gap-1 min-h-[32px] ${dis?.mine ? 'text-rose-600' : 'hover:text-neutral-900 dark:hover:text-white'}`}
+                  className={`inline-flex items-center gap-1 min-h-[32px] ${dis?.mine ? 'text-rose-600' : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-white'}`}
                 >
                   <ThumbsDown className={`w-3.5 h-3.5 ${dis?.mine ? 'fill-current' : ''}`} />
-                  {dis && dis.count > 0 && <span className="tabular-nums">{dis.count}</span>}
+                  {dis && dis.count > 0 && <span className="tabular-nums text-[12px]">{dis.count}</span>}
                 </button>
-                {!isReply && (
+                {isOwner && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setReplyTo(c);
-                      inputRef.current?.focus();
-                    }}
-                    className="min-h-[32px] hover:text-neutral-900 dark:hover:text-white"
+                    onClick={() =>
+                      softDeleteComment(c, firebaseUser!.uid, comments.some((r) => r.parentCommentId === c.id))
+                        .then(() => {
+                          toast.info('Comment removed (recoverable by moderators).');
+                          notifyCommentsChanged(reel.id);
+                        })
+                        .catch(() => toast.error('Could not delete comment.'))
+                    }
+                    className="min-h-[32px] text-neutral-400 hover:text-rose-600"
                   >
-                    Reply
+                    Delete
                   </button>
                 )}
               </>
             )}
-            {likeTotal > 0 && (
-              <span className="ml-auto inline-flex items-center gap-1 text-neutral-600 dark:text-neutral-300" aria-label={`${likeTotal} reactions`}>
-                <span className="tabular-nums text-[12px]">{likeTotal}</span>
-                <span className="h-[18px] w-[18px] rounded-full bg-brand text-white flex items-center justify-center">
-                  <ThumbsUp className="w-2.5 h-2.5 fill-current" />
-                </span>
+            {likeTotal > 0 && !removed && (
+              <span className="ml-auto inline-flex items-center gap-1.5 text-neutral-700 dark:text-neutral-200" aria-label={`${likeTotal} reactions`}>
+                <span className="tabular-nums text-[14px] font-medium">{likeTotal}</span>
+                {top === 'love' ? (
+                  <span className="h-5 w-5 rounded-full bg-white dark:bg-neutral-900 ring-2 ring-[#F33E58] flex items-center justify-center">
+                    <Heart className="w-3 h-3 text-[#F33E58] fill-current" />
+                  </span>
+                ) : top === 'like' ? (
+                  <span className="h-5 w-5 rounded-full bg-brand text-white flex items-center justify-center">
+                    <ThumbsUp className="w-3 h-3 fill-current" />
+                  </span>
+                ) : (
+                  <span className="h-5 w-5 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-[13px] leading-none">
+                    {getReactionMeta(top).emoji}
+                  </span>
+                )}
               </span>
             )}
           </div>
@@ -383,11 +423,16 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
     setDragY(0);
     if (shouldClose) onClose();
   };
-  const totalComments = comments.filter((c) => c.deletionStatus !== 'soft_deleted').length + voiceComments.length;
+  const totalComments =
+    (liveTotal ?? comments.filter((c) => c.deletionStatus !== 'soft_deleted').length) + voiceComments.length;
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-black/40 backdrop-blur-md flex items-end lg:static lg:inset-auto lg:z-auto lg:bg-transparent lg:backdrop-blur-none lg:flex lg:items-stretch shrink-0"
+      className={
+        overlay
+          ? 'fixed inset-0 z-[60] bg-black/45 flex items-end justify-center'
+          : 'fixed inset-0 z-40 bg-black/40 flex items-end lg:static lg:inset-auto lg:z-auto lg:bg-transparent lg:flex lg:items-stretch shrink-0'
+      }
       onClick={onClose}
     >
       <aside
@@ -395,32 +440,36 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
         role="dialog"
         aria-label="Comments"
         style={{ transform: dragY ? `translateY(${dragY}px)` : undefined, transition: dragging ? 'none' : 'transform 200ms ease' }}
-        className="w-full h-[72dvh] max-h-[85dvh] rounded-t-3xl lg:rounded-2xl lg:w-[390px] lg:h-auto lg:max-h-[calc(100vh-2rem)] bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 shadow-2xl flex flex-col overflow-hidden"
+        className={
+          overlay
+            ? 'w-full max-w-[460px] h-[72dvh] max-h-[85dvh] rounded-t-3xl bg-white dark:bg-neutral-950 flex flex-col overflow-hidden animate-[bana-sheet-up_220ms_ease-out]'
+            : 'w-full h-[72dvh] max-h-[85dvh] rounded-t-3xl lg:rounded-2xl lg:w-[390px] lg:h-auto lg:max-h-[calc(100vh-2rem)] bg-white dark:bg-neutral-950 lg:border lg:border-neutral-200 dark:lg:border-neutral-800 flex flex-col overflow-hidden animate-[bana-sheet-up_220ms_ease-out] lg:animate-none'
+        }
       >
         {/* Grab area: drag down to close on phones */}
         <div
-          className="lg:hidden pt-2.5 pb-1 shrink-0 touch-none cursor-grab"
+          className={`${overlay ? '' : 'lg:hidden'} pt-2.5 pb-1 shrink-0 touch-none cursor-grab`}
           onPointerDown={dragStart}
           onPointerMove={dragMove}
           onPointerUp={dragEnd}
           onPointerCancel={dragEnd}
         >
-          <div className="w-10 h-1.5 rounded-full bg-neutral-300 dark:bg-neutral-700 mx-auto" />
+          <div className="w-11 h-1.5 rounded-full bg-neutral-300 dark:bg-neutral-700 mx-auto" />
         </div>
 
-        <div className="flex items-center justify-between px-4 pb-2 pt-1 lg:pt-3 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
-          <h3 className="font-display font-bold text-[17px] truncate">Comments ({totalComments})</h3>
+        <div className="flex items-center justify-between px-5 pb-2.5 pt-1 lg:pt-3 border-b border-neutral-100 dark:border-neutral-800 shrink-0">
+          <h3 className="font-display font-bold text-[20px] truncate">Comments ({totalComments})</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close comments"
             className="h-10 w-10 -mr-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-900 flex items-center justify-center"
           >
-            <X className="w-5 h-5" />
+            <X className="w-6 h-6" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-2 space-y-4">
           {voiceComments.length > 0 && (
             <div className="space-y-2.5">
               <p className="text-[11px] font-semibold text-neutral-500">Voice Comments ({voiceComments.length})</p>
@@ -450,12 +499,12 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
           )}
 
           {topComments.length > 0 && (
-            <div className="space-y-4">
+            <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
               {topComments.map((c) => {
                 const replies = repliesByParent[c.id] || [];
                 const open = expanded.has(c.id);
                 return (
-                  <div key={c.id}>
+                  <div key={c.id} className="py-3.5 first:pt-2">
                     {renderCommentRow(c, false)}
                     {replies.length > 0 &&
                       (open ? (
@@ -507,12 +556,12 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
 
           {!commentsLoading && !commentsError && comments.length === 0 && voiceComments.length === 0 && (
             <p className="text-xs text-neutral-500 text-center py-10">
-              No comments yet on this Reel. Start the conversation with text or voice.
+              No comments yet. Start the conversation with text or voice.
             </p>
           )}
         </div>
 
-        <div className="px-3 pt-2 pb-safe border-t border-neutral-200 dark:border-neutral-800 space-y-2 bg-white dark:bg-neutral-950 shrink-0">
+        <div className="px-4 pt-2.5 pb-safe border-t border-neutral-100 dark:border-neutral-800 space-y-2 bg-white dark:bg-neutral-950 shrink-0">
           {replyTo && (
             <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-brand/10 text-brand text-[11px] font-medium">
               <span>Replying to @{replyTo.authorUsername}</span>
@@ -530,7 +579,7 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
               onCancel={() => setShowVoiceRec(false)}
               onUploaded={async (payload) => {
                 await addDoc(collection(db, 'voiceComments'), {
-                  targetType: 'reel',
+                  targetType,
                   targetId: reel.id,
                   authorId: firebaseUser.uid,
                   authorUsername: profile.username,
@@ -556,18 +605,18 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
           )}
 
           <form onSubmit={handleSendComment} className="flex items-center gap-2 pb-2">
-            <Avatar src={profile?.avatarUrl} name={profile?.displayName || 'You'} size="sm" />
-            <div className="flex-1 min-w-0 flex items-center rounded-full bg-neutral-100 dark:bg-neutral-900 pl-4 pr-1">
+            <Avatar src={profile?.avatarUrl} name={profile?.displayName || 'You'} size="md" />
+            <div className="flex-1 min-w-0 flex items-center rounded-full bg-[#F2F6FC] dark:bg-neutral-900 border border-[#DCE6F5] dark:border-neutral-800 pl-4 pr-1">
               <input
                 ref={inputRef}
                 type="text"
                 value={commentInput}
                 onFocus={() => {
-                  if (!firebaseUser) openAuthModal('Sign in to comment on this Reel.');
+                  if (!firebaseUser) openAuthModal(`Sign in to comment on this ${noun}.`);
                 }}
                 onChange={(e) => setCommentInput(e.target.value)}
                 placeholder={replyTo ? `Reply to @${replyTo.authorUsername}...` : 'Write a comment...'}
-                className="flex-1 min-w-0 h-10 bg-transparent text-sm outline-none"
+                className="flex-1 min-w-0 h-11 bg-transparent text-[15px] outline-none placeholder:text-neutral-400"
               />
               <button
                 type="button"
@@ -594,9 +643,9 @@ export function ReelCommentsPanel({ reel, onClose }: ReelCommentsPanelProps) {
             <button
               type="submit"
               aria-label="Post comment"
-              className="h-10 w-10 shrink-0 rounded-full bg-brand hover:bg-brand-hover text-white flex items-center justify-center transition-colors"
+              className="h-11 w-11 shrink-0 rounded-full bg-brand hover:bg-brand-hover active:scale-95 text-white flex items-center justify-center transition"
             >
-              <Send className="w-[18px] h-[18px]" />
+              <Send className="w-5 h-5 -ml-0.5" />
             </button>
           </form>
         </div>
