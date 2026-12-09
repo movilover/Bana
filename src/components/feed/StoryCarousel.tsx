@@ -120,6 +120,7 @@ export function StoryCarousel({
   const [deleting, setDeleting] = useState(false);
   const [useBackupMedia, setUseBackupMedia] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [showAll, setShowAll] = useState(false);
   const uploadTasks = useUploadTasks();
   const storyTask = [...uploadTasks].reverse().find((t) => t.kind === 'story') || null;
 
@@ -557,12 +558,31 @@ export function StoryCarousel({
         </div>
       ) : (
       /* Home feed: Facebook-style story cards (tall previews in one swipeable row; tap opens the full-screen viewer below) */
-      <div className="flex items-stretch gap-2.5 overflow-x-auto snap-x overscroll-x-contain no-scrollbar -mx-4 px-4 pb-1">
+      <>
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="font-display font-extrabold text-lg text-neutral-950 dark:text-white">Stories</h2>
+        {groups.length > 2 && (
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="text-[13px] font-semibold text-brand hover:underline"
+          >
+            {showAll ? 'Show less' : 'See all →'}
+          </button>
+        )}
+      </div>
+      <div
+        className={
+          showAll
+            ? 'grid grid-cols-3 sm:grid-cols-4 gap-2.5'
+            : 'flex items-stretch gap-2.5 overflow-x-auto snap-x overscroll-x-contain no-scrollbar -mx-4 px-4 pb-1'
+        }
+      >
         {/* Your Story / create card */}
         <button
           type="button"
           onClick={onAddStory}
-          className="relative shrink-0 snap-start w-[112px] h-[190px] rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex flex-col text-left group"
+          className={`relative shrink-0 snap-start ${showAll ? 'w-full' : 'w-[112px]'} h-[190px] rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex flex-col text-left group`}
         >
           <div className="h-[72%] w-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center overflow-hidden">
             {profile?.avatarUrl ? (
@@ -628,7 +648,7 @@ export function StoryCarousel({
               onClick={() => openGroup(g)}
               aria-label={`Open ${mine ? 'your' : `${g.authorName || g.authorUsername}'s`} story${g.stories.length > 1 ? ` (${g.stories.length} stories)` : ''}`}
               data-testid="story-card"
-              className="relative shrink-0 snap-start w-[112px] h-[190px] rounded-2xl overflow-hidden bg-neutral-900 text-left group shadow-sm"
+              className={`relative shrink-0 snap-start ${showAll ? 'w-full' : 'w-[112px]'} h-[190px] rounded-2xl overflow-hidden bg-neutral-900 text-left group shadow-sm`}
             >
               {story.mediaType === 'image' && story.mediaUrl ? (
                 <img
@@ -676,12 +696,12 @@ export function StoryCarousel({
           );
         })}
       </div>
-
+      </>
       )}
       {/* Fullscreen Story Viewer */}
       {activeStory && activeIndex !== null && (
         <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center">
-          <div className="animate-modal-in relative w-full max-w-md h-full sm:h-[90vh] sm:rounded-2xl overflow-hidden bg-neutral-950 flex flex-col">
+          <div className="animate-modal-in relative w-full max-w-[460px] h-full sm:h-[94vh] sm:rounded-3xl overflow-hidden bg-neutral-950 flex flex-col shadow-2xl">
             {/* Multi-segment Progress Bars + Meta */}
             <div className="absolute inset-x-0 top-0 z-20 p-4 bg-gradient-to-b from-black/80 to-transparent space-y-3">
               <div className="flex items-center gap-1">
@@ -706,13 +726,13 @@ export function StoryCarousel({
 
               <div className="flex items-center justify-between text-white">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Avatar src={activeStory.authorAvatar} name={activeStory.authorName} size="sm" />
+                  <Avatar src={activeStory.authorAvatar} name={activeStory.authorName} size="md" />
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold truncate flex items-center gap-1">
+                    <p className="text-sm font-bold truncate flex items-center gap-1">
                       <span className="truncate">{activeStory.authorName}</span>
                       <LiveVerifiedBadge uid={activeStory.authorId} size={12} />
                     </p>
-                    <p className="text-[11px] text-white/70 truncate">
+                    <p className="text-xs text-white/75 truncate">
                       {formatRelativeTime(activeStory.createdAt)} · {activeStory.visibility}
                       {activeGroup && activeGroup.stories.length > 1 && ` · ${activeIdxInGroup + 1}/${activeGroup.stories.length}`}
                     </p>
@@ -724,7 +744,7 @@ export function StoryCarousel({
                       type="button"
                       onClick={() => setPaused((p) => !p)}
                       aria-label={paused ? 'Resume story' : 'Pause story'}
-                      className="h-9 w-9 rounded-full bg-black/40 hover:bg-black/60 flex items-center justify-center"
+                      className="h-10 w-10 rounded-full hover:bg-white/15 flex items-center justify-center"
                     >
                       {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
                     </button>
@@ -737,7 +757,7 @@ export function StoryCarousel({
                         setConfirmDeleteOpen(true);
                       }}
                       aria-label="Delete story"
-                      className="h-9 w-9 rounded-full bg-black/40 hover:bg-rose-600/80 flex items-center justify-center"
+                      className="h-10 w-10 rounded-full hover:bg-rose-600/70 flex items-center justify-center"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -746,7 +766,7 @@ export function StoryCarousel({
                     type="button"
                     onClick={() => setActiveIndex(null)}
                     aria-label="Close story viewer"
-                    className="h-9 w-9 rounded-full bg-black/40 hover:bg-black/60 flex items-center justify-center"
+                    className="h-10 w-10 rounded-full hover:bg-white/15 flex items-center justify-center"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -828,26 +848,41 @@ export function StoryCarousel({
                   {activeStory.mediaType !== 'text' && activeStory.caption && (
                     <p className="text-sm mb-1 line-clamp-2">{activeStory.caption}</p>
                   )}
-                  <p className="inline-flex items-center gap-2 text-xs text-white/80 font-mono tabular-nums">
+                  <p className="inline-flex items-center gap-2 text-sm text-white/90 font-semibold tabular-nums">
                     <span className="inline-flex items-center gap-1">
-                      <Eye className="w-3.5 h-3.5" /> {activeStory.viewsCount || 0}
+                      <Eye className="w-4 h-4" /> {activeStory.viewsCount || 0} Views
                     </span>
-                    {reactionCounts && Object.values(reactionCounts).some((n) => (n || 0) > 0) && (
-                      <span className="inline-flex items-center gap-1" aria-label="Story reactions">
-                        {(Object.entries(reactionCounts) as [ReactionType, number][])
-                          .filter(([, n]) => n > 0)
-                          .sort((x, y) => y[1] - x[1])
-                          .slice(0, 3)
-                          .map(([t]) => (
-                            <span key={t} className="font-sans text-[13px] leading-none">
+                  </p>
+                </div>
+                {reactionCounts && Object.values(reactionCounts).some((n) => (n || 0) > 0) && (
+                  <div className="flex items-center shrink-0" aria-label="Story reactions">
+                    {(() => {
+                      const entries = (Object.entries(reactionCounts) as [ReactionType, number][])
+                        .filter(([, n]) => n > 0)
+                        .sort((x, y) => y[1] - x[1])
+                        .slice(0, 4);
+                      const total = Object.values(reactionCounts).reduce((x, y) => x + (y || 0), 0);
+                      return (
+                        <>
+                          {entries.map(([t], i) => (
+                            <span
+                              key={t}
+                              style={{ zIndex: 10 - i }}
+                              className={`h-7 w-7 -ml-1.5 first:ml-0 rounded-full ring-2 ring-black/80 flex items-center justify-center text-[15px] leading-none ${
+                                t === 'like' ? 'bg-brand' : t === 'love' ? 'bg-[#F33E58]' : 'bg-neutral-800'
+                              }`}
+                            >
                               {getReactionMeta(t).emoji}
                             </span>
                           ))}
-                        {Object.values(reactionCounts).reduce((x, y) => x + (y || 0), 0)}
-                      </span>
-                    )}
-                  </p>
-                </div>
+                          {total > entries.length && (
+                            <span className="ml-1.5 text-xs font-semibold text-white/85 tabular-nums">+{total - entries.length}</span>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
               </div>
 
               <StoryReactionBar
@@ -865,16 +900,16 @@ export function StoryCarousel({
                   value={replyText}
                   onFocus={() => setPaused(true)}
                   onChange={(e) => setReplyText(e.target.value)}
-                  placeholder="Send a message…"
+                  placeholder="Reply..."
                   className="flex-1 h-11 rounded-full bg-white/15 backdrop-blur-sm px-4 text-sm text-white placeholder:text-white/70 focus:outline-none focus:bg-white/20"
                 />
                 <button
                   type="submit"
                   disabled={sendingReply || !replyText.trim()}
                   aria-label="Send story reply"
-                  className="h-11 w-11 rounded-full bg-brand hover:bg-brand-hover text-white flex items-center justify-center disabled:opacity-40"
+                  className="h-11 w-11 rounded-full hover:bg-white/15 text-white flex items-center justify-center disabled:opacity-40"
                 >
-                  <Send className="w-4 h-4" />
+                  <Send className="w-5 h-5" />
                 </button>
               </form>
             </div>

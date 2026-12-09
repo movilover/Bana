@@ -107,6 +107,8 @@ interface CallContextValue {
   toggleScreenShare: () => Promise<void>;
   selectAudioOutput: (deviceId: string) => void;
   clearCallError: () => void;
+  /** Silences the ringtone of a ringing call without answering it. */
+  silenceRingtone: () => void;
 }
 
 const CallContext = createContext<CallContextValue | null>(null);
@@ -1313,6 +1315,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         toggleScreenShare,
         selectAudioOutput,
         clearCallError,
+        silenceRingtone: stopRingtone,
       }}
     >
       {children}

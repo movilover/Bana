@@ -25,3 +25,9 @@ Update 4: photo comments sheet, feed autoplay, calling UI, call history in chat
 - PostCard: Comment on any post (photo, text, video) opens the shared ReelCommentsPanel bottom sheet (targetType "post"); the /comments page is no longer linked. Feed autoplay now starts at 65% visible; only the phone's explicit Data Saver blocks it (3G guess removed); sound on/off button added.
 - GlobalCallOverlay: Messenger-style incoming / outgoing / active call screens (UI only; WebRTC & signaling untouched) + "caller cancelled" notice.
 - New CallCards.tsx + MessengerPage: each real call (calls collection) is shown as a card in the 1-to-1 chat (completed with duration, missed, cancelled, no answer, declined, failed) with Call back / Call again. No new documents, no migration.
+
+Update 5: design pass from the reference sheet
+- Home (Design 1): dismissible Welcome card, "Stories / See all" section (cards stay rectangular; See all expands to a grid), composer row (avatar, pill, Photo, Video), then Smart Discovery.
+- Story viewer (Design 2): bigger frame, author header, "N Views" + overlapping reaction chips, Reply... with send; the 7-reaction hold-to-react bar is unchanged.
+- Profile (Design 2): blue cover, centred avatar with camera button, centred name/handle, action buttons, 4 stat columns, info list, About card, pill tabs. All buttons and logic unchanged.
+- Calls (Design 2): navy gradient, blue-ring avatar, Decline / Mute ringtone / Accept. CallContext only gained silenceRingtone().

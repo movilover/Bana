@@ -6,6 +6,7 @@ import {
   MonitorUp,
   Phone,
   PhoneForwarded,
+  BellOff,
   PhoneMissed,
   PhoneOff,
   SwitchCamera,
@@ -159,7 +160,7 @@ function CallButton({
 function CallBackdrop({ avatar }: { avatar?: string }) {
   return (
     <>
-      <div className="absolute inset-0 bg-[#050816]" aria-hidden="true" />
+      <div className="absolute inset-0 bg-[#06122e]" aria-hidden="true" />
       {avatar && (
         <img
           src={avatar}
@@ -172,7 +173,7 @@ function CallBackdrop({ avatar }: { avatar?: string }) {
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(80% 50% at 50% 22%, rgba(52,92,214,0.42), rgba(5,8,22,0) 70%), radial-gradient(60% 40% at 50% 100%, rgba(88,52,190,0.28), rgba(5,8,22,0) 70%), linear-gradient(180deg, rgba(8,12,30,0.35), rgba(4,6,16,0.94))',
+            'radial-gradient(85% 55% at 50% 30%, rgba(30,100,230,0.45), rgba(6,18,46,0) 72%), linear-gradient(180deg, rgba(10,42,107,0.55), rgba(6,14,38,0.96))',
         }}
         aria-hidden="true"
       />
@@ -190,12 +191,12 @@ function CallAvatar({ src, name, ringing, size = 'lg' }: { src?: string; name: s
           <span
             key={delay}
             aria-hidden="true"
-            className="bana-call-ring absolute inset-0 rounded-full border-2 border-white/35"
+            className="bana-call-ring absolute inset-0 rounded-full border-2 border-sky-300/40"
             style={{ animation: `bana-call-ripple 2.4s ease-out ${delay}s infinite` }}
           />
         ))}
       <div
-        className="bana-call-avatar relative h-full w-full rounded-full ring-4 ring-white/20 shadow-[0_20px_60px_rgba(0,0,0,0.55)] overflow-hidden"
+        className="bana-call-avatar relative h-full w-full rounded-full ring-[5px] ring-sky-400/90 shadow-[0_0_48px_rgba(56,152,255,0.5)] overflow-hidden"
         style={ringing ? { animation: 'bana-call-breathe 2.4s ease-in-out infinite' } : undefined}
       >
         <Avatar src={src} name={name} size="xl" className="h-full! w-full!" />
@@ -247,6 +248,7 @@ export function GlobalCallOverlay() {
     toggleScreenShare,
     selectAudioOutput,
     clearCallError,
+    silenceRingtone,
   } = useCall();
 
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -258,6 +260,10 @@ export function GlobalCallOverlay() {
   const [cancelledNotice, setCancelledNotice] = useState<{ name: string; type: 'audio' | 'video' } | null>(null);
   const lastIncomingRef = useRef<typeof incomingCall>(null);
   const userRespondedRef = useRef(false);
+  const [ringSilenced, setRingSilenced] = useState(false);
+  useEffect(() => {
+    if (!incomingCall) setRingSilenced(false);
+  }, [incomingCall]);
   const activeCallSeenRef = useRef(false);
   activeCallSeenRef.current = Boolean(activeCall);
   useEffect(() => {
@@ -423,15 +429,15 @@ export function GlobalCallOverlay() {
           <CallBackdrop avatar={incomingCall.callerAvatar} />
           <div className="relative h-full flex flex-col items-center justify-between px-6 pt-[max(4rem,env(safe-area-inset-top))] pb-[max(3.5rem,env(safe-area-inset-bottom))]">
             <div className="flex flex-col items-center gap-4 text-center">
-              <p className="text-sm font-medium text-white/70 tracking-wide">
-                Incoming {incomingCall.callType === 'video' ? 'Video' : 'Audio'} Call
-              </p>
+              <p className="text-base font-medium text-white/80 truncate max-w-[80vw]">{incomingCall.callerName}</p>
               <CallAvatar src={incomingCall.callerAvatar} name={incomingCall.callerName} ringing />
-              <p className="text-3xl font-semibold truncate max-w-[85vw] mt-2">{incomingCall.callerName}</p>
-              <p className="text-sm text-white/65 animate-pulse">BANA {incomingCall.callType} call...</p>
+              <p className="text-3xl font-bold truncate max-w-[85vw] mt-3">{incomingCall.callerName}</p>
+              <p className="text-base text-white/75 animate-pulse">
+                Incoming {incomingCall.callType === 'video' ? 'video' : 'voice'} call...
+              </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-16">
+            <div className="flex items-start justify-center gap-7 sm:gap-10">
               <CallButton
                 label="Decline"
                 tone="danger"
@@ -443,6 +449,19 @@ export function GlobalCallOverlay() {
                 ariaLabel="Decline call"
               >
                 <PhoneOff className="w-7 h-7" />
+              </CallButton>
+              <CallButton
+                label={ringSilenced ? 'Silenced' : 'Mute'}
+                active={ringSilenced}
+                size="lg"
+                onClick={() => {
+                  silenceRingtone();
+                  setRingSilenced(true);
+                }}
+                ariaLabel="Silence the ringtone"
+                title="Silence the ringtone (the call keeps ringing)"
+              >
+                <BellOff className="w-6 h-6" />
               </CallButton>
               <CallButton
                 label="Accept"

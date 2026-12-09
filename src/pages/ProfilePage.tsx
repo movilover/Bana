@@ -3,6 +3,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useFeedHides } from '@/src/lib/feedHides';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
+  CalendarDays,
+  Camera,
   MapPin,
   Link as LinkIcon,
   UserPlus,
@@ -848,47 +850,60 @@ export function ProfilePage() {
         ) : (
           <>
             {/* Profile Header Card */}
-            <div className="rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm overflow-hidden">
-              <div className="h-44 sm:h-56 bg-neutral-100 dark:bg-neutral-950 relative">
+            <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm overflow-hidden">
+              <div className="h-40 sm:h-52 bg-neutral-100 dark:bg-neutral-950 relative">
                 {targetUser.coverUrl ? (
                   <ResilientImage src={targetUser.coverUrl} alt="Cover" className="w-full h-full object-cover" />
                 ) : (
-                  <div className={`w-full h-full bg-gradient-to-br ${accentClass}`} />
+                  <div className="w-full h-full bg-gradient-to-br from-[#06215f] via-[#0a3fae] to-[#0866FF]" />
                 )}
               </div>
 
-              <div className="px-5 pb-5">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12 relative z-10">
-                  <div className="ring-4 ring-white dark:ring-neutral-900 rounded-full w-fit">
-                    <Avatar src={targetUser.avatarUrl} name={targetUser.displayName} size="xl" />
+              {/* White sheet curving over the cover; picture centred on the join */}
+              <div className="relative -mt-7 rounded-t-[28px] bg-white dark:bg-neutral-900 px-4 sm:px-6 pb-6 flex flex-col items-center text-center gap-3">
+                <div className="contents">
+                  <div className="order-1 relative -mt-14 z-10">
+                    <div className="h-28 w-28 ring-4 ring-white dark:ring-neutral-900 rounded-full shadow-lg overflow-hidden">
+                      <Avatar src={targetUser.avatarUrl} name={targetUser.displayName} size="xl" className="h-full! w-full!" />
+                    </div>
+                    {isMe && (
+                      <button
+                        type="button"
+                        onClick={openEditModal}
+                        aria-label="Change profile picture"
+                        className="absolute bottom-0 right-0 h-8 w-8 rounded-full bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-md ring-1 ring-black/10 flex items-center justify-center"
+                      >
+                        <Camera className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="order-5 w-full flex flex-wrap items-center justify-center gap-2">
                     {isMe ? (
                       <>
                         <Link
                           to="/creator-studio"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors whitespace-nowrap"
                         >
                           <BarChart3 className="w-3.5 h-3.5" /> Creator Studio
                         </Link>
                         <button
                           type="button"
                           onClick={openEditModal}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
                         >
                           <Edit3 className="w-3.5 h-3.5" /> Edit Profile
                         </button>
                         <Link
                           to="/verification"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
                         >
                           <ShieldCheck className="w-3.5 h-3.5 text-brand" />
                           {(liveVerifiedTarget ?? targetUser.isVerified) ? 'Verified' : 'Get Verified'}
                         </Link>
                         <Link
                           to="/analytics/videos"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
                         >
                           Video analytics
                         </Link>
@@ -896,7 +911,7 @@ export function ProfilePage() {
                           <button
                             type="button"
                             onClick={() => setConnectionsOpen('requests')}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-semibold whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-semibold whitespace-nowrap"
                           >
                             <UserPlus className="w-3.5 h-3.5" /> Requests ({totalPendingRequestsCount})
                           </button>
@@ -907,7 +922,7 @@ export function ProfilePage() {
                         <button
                           type="button"
                           onClick={handleFollowAction}
-                          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
+                          className={`inline-flex items-center gap-1.5 px-8 py-2.5 rounded-xl text-[13px] font-semibold transition-colors whitespace-nowrap ${
                             rel.isFollowing || rel.followRequestStatus === 'sent_pending'
                               ? 'border border-neutral-200 dark:border-neutral-700 text-neutral-800 dark:text-neutral-200'
                               : 'bg-brand hover:bg-brand-hover text-white'
@@ -936,7 +951,7 @@ export function ProfilePage() {
                             <button
                               type="button"
                               onClick={() => handleFriendAction('accept')}
-                              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
                             >
                               <Check className="w-3.5 h-3.5" /> Accept Friend
                             </button>
@@ -953,7 +968,7 @@ export function ProfilePage() {
                             type="button"
                             onClick={() => handleFriendAction('unfriend')}
                             title="Click to unfriend"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 whitespace-nowrap"
                           >
                             <Users className="w-3.5 h-3.5" /> Friends
                           </button>
@@ -961,7 +976,7 @@ export function ProfilePage() {
                           <button
                             type="button"
                             onClick={() => handleFriendAction('cancel')}
-                            className="px-3.5 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:text-red-600 whitespace-nowrap"
+                            className="px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:text-red-600 whitespace-nowrap"
                           >
                             Cancel Friend Request
                           </button>
@@ -969,7 +984,7 @@ export function ProfilePage() {
                           <button
                             type="button"
                             onClick={() => handleFriendAction('send')}
-                            className="px-3.5 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
+                            className="px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
                           >
                             Add Friend
                           </button>
@@ -978,7 +993,7 @@ export function ProfilePage() {
                         <button
                           type="button"
                           onClick={startMessage}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 text-xs font-semibold whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E9F1FF] text-brand dark:bg-neutral-800 dark:text-white text-xs font-semibold whitespace-nowrap"
                         >
                           <MessageSquare className="w-3.5 h-3.5" /> Message
                         </button>
@@ -1054,9 +1069,9 @@ export function ProfilePage() {
                   </div>
                 </div>
 
-                <div className="mt-4 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="font-display font-extrabold text-xl">{targetUser.displayName}</h1>
+                <div className="contents">
+                  <div className="order-2 flex flex-wrap items-center justify-center gap-2">
+                    <h1 className="font-display font-extrabold text-2xl">{targetUser.displayName}</h1>
                     <LiveVerifiedBadge uid={targetUser.uid} size={17} />
                     {targetUser.isPrivateAccount && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-500">
@@ -1065,7 +1080,7 @@ export function ProfilePage() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                  <div className="order-3 flex flex-wrap items-center justify-center gap-2 text-xs text-neutral-500">
                     <span>@{targetUser.username}</span>
                     {targetUser.creatorCategory && (
                       <>
@@ -1096,13 +1111,21 @@ export function ProfilePage() {
                   </div>
 
                   {targetUser.bio && (
-                    <p className="text-sm text-neutral-700 dark:text-neutral-300 max-w-2xl leading-relaxed">
-                      {targetUser.bio}
-                    </p>
+                    <div className="order-8 w-full max-w-xl rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 px-4 py-3 text-left">
+                      <p className="text-sm font-semibold flex items-center gap-2">
+                        <span className="h-6 w-6 rounded-full bg-brand/10 text-brand flex items-center justify-center">
+                          <Sparkles className="w-3.5 h-3.5" />
+                        </span>
+                        About {isMe ? 'Me' : targetUser.displayName.split(' ')[0]}
+                      </p>
+                      <p className="mt-1.5 text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-wrap break-words">
+                        {targetUser.bio}
+                      </p>
+                    </div>
                   )}
 
                   {targetUser.highlights && targetUser.highlights.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <div className="order-4 flex flex-wrap items-center justify-center gap-1.5">
                       {targetUser.highlights.map((h) => (
                         <span
                           key={h}
@@ -1114,56 +1137,54 @@ export function ProfilePage() {
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-500 pt-1">
+                  <div className="order-7 w-full max-w-xl space-y-2 text-sm text-neutral-700 dark:text-neutral-300 text-left">
                     {showLocationPublic && targetUser.location && (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5" /> {targetUser.location}
-                      </span>
+                      <p className="inline-flex w-full items-center gap-2.5">
+                        <MapPin className="w-4 h-4 text-neutral-500 shrink-0" /> Lives in{' '}
+                        <strong className="font-semibold">{targetUser.location}</strong>
+                      </p>
                     )}
                     {showWebsitePublic && targetUser.website && (
                       <a
                         href={targetUser.website.startsWith('http') ? targetUser.website : `https://${targetUser.website}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-brand dark:text-blue-400 hover:underline"
+                        className="flex w-full items-center gap-2.5 text-brand dark:text-blue-400 hover:underline"
                       >
-                        <LinkIcon className="w-3.5 h-3.5" /> {targetUser.website}
+                        <LinkIcon className="w-4 h-4 shrink-0" /> <span className="truncate">{targetUser.website}</span>
                       </a>
+                    )}
+                    {targetUser.createdAt && (
+                      <p className="inline-flex w-full items-center gap-2.5">
+                        <CalendarDays className="w-4 h-4 text-neutral-500 shrink-0" /> Joined{' '}
+                        {new Date(
+                          targetUser.createdAt?.toMillis ? targetUser.createdAt.toMillis() : (targetUser.createdAt?.seconds || 0) * 1000 || targetUser.createdAt
+                        ).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+                      </p>
                     )}
                   </div>
 
                   {/* Clickable Social Stat Counters */}
-                  <div className="flex flex-wrap items-center gap-5 pt-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setConnectionsOpen('followers')}
-                      className="hover:underline text-left"
-                    >
-                      <strong className="font-mono tabular-nums text-neutral-950 dark:text-white">
-                        {formatCompactNumber(targetUser.followersCount)}
-                      </strong>{' '}
-                      <span className="text-neutral-500">Followers</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConnectionsOpen('following')}
-                      className="hover:underline text-left"
-                    >
-                      <strong className="font-mono tabular-nums text-neutral-950 dark:text-white">
-                        {formatCompactNumber(targetUser.followingCount)}
-                      </strong>{' '}
-                      <span className="text-neutral-500">Following</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConnectionsOpen('friends')}
-                      className="hover:underline text-left"
-                    >
-                      <strong className="font-mono tabular-nums text-neutral-950 dark:text-white">
-                        {formatCompactNumber(Math.max(targetUser.friendsCount || 0, friendsList.length))}
-                      </strong>{' '}
-                      <span className="text-neutral-500">Friends</span>
-                    </button>
+                  <div className="order-6 w-full max-w-md grid grid-cols-4 gap-1 pt-1">
+                    {(
+                      [
+                        { label: 'Followers', value: targetUser.followersCount, onClick: () => setConnectionsOpen('followers') },
+                        { label: 'Following', value: targetUser.followingCount, onClick: () => setConnectionsOpen('following') },
+                        {
+                          label: 'Friends',
+                          value: Math.max(targetUser.friendsCount || 0, friendsList.length),
+                          onClick: () => setConnectionsOpen('friends'),
+                        },
+                        { label: 'Posts', value: orderedPosts.length, onClick: () => setTab('posts') },
+                      ] as const
+                    ).map((st) => (
+                      <button key={st.label} type="button" onClick={st.onClick} className="rounded-xl py-1.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors">
+                        <strong className="block text-lg font-bold tabular-nums text-neutral-950 dark:text-white leading-tight">
+                          {formatCompactNumber(st.value || 0)}
+                        </strong>
+                        <span className="text-xs text-neutral-500">{st.label}</span>
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -1181,7 +1202,7 @@ export function ProfilePage() {
               <>
                 {/* Profile Tabs + View Toggle */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="inline-flex p-1 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 overflow-x-auto no-scrollbar max-w-full">
+                  <div className="inline-flex gap-1 p-1 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm overflow-x-auto no-scrollbar max-w-full">
                     {(
                       [
                         { id: 'posts', label: `Posts (${orderedPosts.length})` },
@@ -1202,10 +1223,10 @@ export function ProfilePage() {
                         key={t.id}
                         type="button"
                         onClick={() => setTab(t.id)}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ${
+                        className={`px-4 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap transition-colors ${
                           tab === t.id
-                            ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-sm'
-                            : 'text-neutral-500'
+                            ? 'bg-[#E9F1FF] dark:bg-brand/25 text-brand dark:text-white'
+                            : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800'
                         }`}
                       >
                         {t.label}

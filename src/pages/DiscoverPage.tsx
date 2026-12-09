@@ -106,6 +106,13 @@ export function DiscoverPage() {
   const [guestDismissedPosts, setGuestDismissedPosts] = useState<string[]>([]);
 
   const [composerOpen, setComposerOpen] = useState(false);
+  const [welcomeDismissed, setWelcomeDismissed] = useState(() => {
+    try {
+      return localStorage.getItem('bana_welcome_dismissed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [composerMode, setComposerMode] = useState<CreateMode>('text');
 
   const userInterests = settings?.interests ?? guestInterests;
@@ -448,8 +455,78 @@ export function DiscoverPage() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Main Smart Discovery Column */}
         <div className="lg:col-span-8 space-y-5">
+          {/* Welcome card (dismissible, remembered on this device) */}
+          {!welcomeDismissed && (
+            <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0866FF] via-[#0a56d8] to-[#0a3fae] text-white p-5 shadow-sm">
+              <span aria-hidden="true" className="absolute -right-6 -top-8 h-32 w-32 rounded-full bg-white/15" />
+              <span aria-hidden="true" className="absolute right-10 bottom-[-28px] h-20 w-20 rounded-full bg-white/10" />
+              <span aria-hidden="true" className="absolute right-24 top-6 h-8 w-8 rounded-full bg-white/20" />
+              <button
+                type="button"
+                onClick={() => {
+                  setWelcomeDismissed(true);
+                  try {
+                    localStorage.setItem('bana_welcome_dismissed_v1', '1');
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                aria-label="Dismiss welcome card"
+                className="absolute top-2 right-2 h-8 w-8 rounded-full hover:bg-white/15 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <h2 className="relative font-display font-extrabold text-xl">Welcome to BANA</h2>
+              <p className="relative text-sm text-white/85 mt-0.5">Connect · Share · Explore</p>
+              <button
+                type="button"
+                onClick={() => document.getElementById('smart-discovery')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="relative mt-4 inline-flex items-center gap-1.5 h-10 px-5 rounded-full bg-white text-brand text-sm font-bold hover:bg-white/90 transition-colors"
+              >
+                Discover Now <span aria-hidden="true">→</span>
+              </button>
+            </section>
+          )}
+
+          {/* Stories: one card per person, all of their active stories play in order */}
+          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4">
+            <StoryCarousel onAddStory={() => openComposer('story')} />
+          </section>
+
+          {/* Composer: avatar, "What's on your mind?" and Photo / Video side by side */}
+          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-3.5">
+            <div className="flex items-center gap-2.5">
+              <Avatar src={profile?.avatarUrl} name={profile?.displayName || 'Guest'} size="md" />
+              <button
+                type="button"
+                onClick={() => openComposer('text')}
+                className="flex-1 min-w-0 text-left h-11 px-4 rounded-full bg-neutral-100 dark:bg-neutral-800 text-sm text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-700/70 transition-colors truncate"
+              >
+                {profile ? "What's on your mind?" : 'Sign in to post to BANA...'}
+              </button>
+              <button
+                type="button"
+                onClick={() => openComposer('image')}
+                aria-label="Photo"
+                title="Photo"
+                className="h-11 w-11 shrink-0 rounded-xl bg-brand/10 text-brand hover:bg-brand/15 flex items-center justify-center transition-colors"
+              >
+                <ImageIcon className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => openComposer('video')}
+                aria-label="Video"
+                title="Video"
+                className="h-11 w-11 shrink-0 rounded-xl bg-brand/10 text-brand hover:bg-brand/15 flex items-center justify-center transition-colors"
+              >
+                <Video className="w-5 h-5" />
+              </button>
+            </div>
+          </section>
+
           {/* Smart Discovery Interest Bar */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4 space-y-3.5">
+          <section id="smart-discovery" className="scroll-mt-20 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h1 className="font-display font-extrabold text-lg leading-tight text-neutral-950 dark:text-white">
@@ -508,9 +585,6 @@ export function DiscoverPage() {
               </div>
             )}
 
-            {/* Stories: one card per person, all of their active stories play in order */}
-            <StoryCarousel onAddStory={() => openComposer('story')} />
-
             {/* Category filter strip */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
               <button
@@ -564,42 +638,6 @@ export function DiscoverPage() {
               </button>
             </div>
           )}
-
-          {/* Inline Composer Trigger */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-3.5 sm:p-4 space-y-3">
-            <div className="flex items-center gap-3">
-              <Avatar src={profile?.avatarUrl} name={profile?.displayName || 'Guest'} size="md" />
-              <button
-                type="button"
-                onClick={() => openComposer('text')}
-                className="flex-1 min-w-0 text-left h-11 px-4 rounded-full bg-neutral-100 dark:bg-neutral-800 text-sm text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-700/70 transition-colors truncate"
-              >
-                {profile ? `What's on your mind, ${profile.displayName.split(' ')[0]}?` : 'Sign in to post to BANA...'}
-              </button>
-            </div>
-            <div className="grid grid-cols-2 pt-2.5 border-t border-neutral-100 dark:border-neutral-800">
-              <button
-                type="button"
-                onClick={() => openComposer('image')}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl text-sm font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-              >
-                <span className="h-7 w-7 rounded-lg bg-brand/10 flex items-center justify-center">
-                  <ImageIcon className="w-4 h-4 text-brand" />
-                </span>
-                Photo
-              </button>
-              <button
-                type="button"
-                onClick={() => openComposer('video')}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl text-sm font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors border-l border-neutral-100 dark:border-neutral-800"
-              >
-                <span className="h-7 w-7 rounded-lg bg-brand/10 flex items-center justify-center">
-                  <Video className="w-4 h-4 text-brand" />
-                </span>
-                Video
-              </button>
-            </div>
-          </section>
 
           {/* Mobile / Tablet People You May Know strip (single instance) */}
           {!isDesktop && (
