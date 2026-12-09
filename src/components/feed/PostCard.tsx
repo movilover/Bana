@@ -69,6 +69,7 @@ import { ReactionDetailsSheet } from '@/src/components/feed/ReactionDetailsSheet
 import { PostMediaLayout } from '@/src/components/feed/PostMediaLayout';
 import { CommentSkeleton, ErrorNotice } from '@/src/components/common/Skeletons';
 import { useMyCommentReactions, writeCommentReaction } from '@/src/lib/commentReactions';
+import { useLiveCommentCount } from '@/src/lib/commentLive';
 import { useOnReconnect } from '@/src/lib/connectivity';
 import { ShareToMessengerModal } from '@/src/components/feed/ShareToMessengerModal';
 import { FullscreenVideoModal } from '@/src/components/feed/FullscreenVideoModal';
@@ -142,8 +143,8 @@ export function PostCard({
   onAdjustInterest,
 }: PostCardProps) {
   const { firebaseUser, profile, openAuthModal } = useAuth();
-  const navigate = useNavigate();
   const toast = useToast();
+  const navigate = useNavigate();
   const [userReaction, setUserReaction] = useState<ReactionType | null>(null);
   const [reactionsOpen, setReactionsOpen] = useState(false);
   const [gridExpanded, setGridExpanded] = useState(false);
@@ -156,6 +157,8 @@ export function PostCard({
   const [following, setFollowing] = useState(false);
   const [likesCount, setLikesCount] = useState(post.likesCount || 0);
   const [commentsCount, setCommentsCount] = useState(post.commentsCount || 0);
+  // Real comment count (the stored counter is not maintained on the Spark plan, so it used to reset on refresh).
+  const shownCommentsCount = useLiveCommentCount(post.id, commentsCount, commentsCount);
   const [sharesCount, setSharesCount] = useState(post.sharesCount || 0);
 
   const [galleryIndex, setGalleryIndex] = useState(0);
@@ -1171,7 +1174,7 @@ export function PostCard({
       />
 
       {/* Reaction & Metric Summary Strip */}
-      {(likesCount > 0 || commentsCount > 0 || sharesCount > 0) && (
+      {(likesCount > 0 || shownCommentsCount > 0 || sharesCount > 0) && (
         <div className="px-4 py-2 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 border-t border-neutral-100 dark:border-neutral-800/60">
           {likesCount > 0 ? (
             <button
@@ -1186,7 +1189,7 @@ export function PostCard({
             <span />
           )}
           <div className="flex items-center gap-3 font-mono tabular-nums">
-            {commentsCount > 0 && <span>{formatCompactNumber(commentsCount)} comments</span>}
+            {shownCommentsCount > 0 && <span>{formatCompactNumber(shownCommentsCount)} comments</span>}
             {sharesCount > 0 && <span>{formatCompactNumber(sharesCount)} shares</span>}
           </div>
         </div>
@@ -1495,7 +1498,7 @@ export function PostCard({
         videoUrl={post.mediaUrls[0]}
         currentReaction={userReaction}
         likesCount={likesCount}
-        commentsCount={commentsCount}
+        commentsCount={shownCommentsCount}
         saved={saved}
         onReact={handleSelectReaction}
         onToggleSave={toggleSave}

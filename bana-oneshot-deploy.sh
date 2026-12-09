@@ -10,6 +10,7 @@
 # Optional environment variables:
 #   BANA_GH_TOKEN  token (otherwise it is asked for, hidden)   BANA_GH_USER  GitHub user (default movilover)
 #   BANA_REPO      repository name (default Bana)             BANA_ZIP       exact zip path to use
+#   BANA_SRC       already-unzipped BANA_SITE folder (skips the zip search)
 # The token is given to git only through a temporary helper that is deleted at the end; it is never saved.
 
 OWNER="${BANA_GH_USER:-movilover}"
@@ -18,8 +19,7 @@ SLUG="$OWNER/$REPO"
 REMOTE_URL="${BANA_REMOTE_URL:-https://github.com/$SLUG.git}"
 WORK="${BANA_WORK_DIR:-$HOME/bana-deploy}"
 BRANCH="main"
-VERSION_MARKER="BANA_SITE/src/pages/CommentsPage.tsx"   # exists only in this update (Comments page, Audio, Stories, Reel editor)
-OLD_POPUP_FILE="BANA_SITE/src/components/auth/OnboardingModal.tsx"   # the profile popup: must NOT be in the zip
+VERSION_MARKER="BANA_SITE/src/lib/reelFit.ts"   # exists only in the new Reels/Story/Feed update
 
 say()  { printf '%s\n' "$*"; }
 fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
@@ -38,17 +38,23 @@ find_zip() {
     ls -t "$d"/User_and_Admin_Plan*.zip 2>/dev/null
   done
 }
+if [ -n "${BANA_SRC:-}" ]; then
+  # Already-unzipped project folder (e.g. Download/User_and_Admin_Plan/BANA_SITE_final/BANA_SITE)
+  SRC="$BANA_SRC"
+  [ -d "$SRC" ] || fail "Project folder not found: $SRC"
+  mkdir -p "$WORK"
+  say "Using folder: $SRC"
+else
 ZIP=""; STALE=""
 while IFS= read -r z; do
   [ -n "$z" ] || continue
   unzip -Z1 "$z" 2>/dev/null | grep -qx 'BANA_SITE/package.json' || continue
-  # accept only the NEW version: it has the new page AND no longer has the profile popup file
-  if unzip -Z1 "$z" 2>/dev/null | grep -qx "$VERSION_MARKER" && ! unzip -Z1 "$z" 2>/dev/null | grep -qx "$OLD_POPUP_FILE"; then ZIP="$z"; break; else STALE="$z"; fi
+  if unzip -Z1 "$z" 2>/dev/null | grep -qx "$VERSION_MARKER"; then ZIP="$z"; break; else STALE="$z"; fi
 done < <(find_zip)
 
 if [ -z "$ZIP" ]; then
   if [ -n "$STALE" ]; then
-    fail "The zip I found is the OLD version (it still has the profile popup / misses the update): $STALE
+    fail "The zip I found is the OLD version (missing the new update): $STALE
        Delete it, put the NEW User_and_Admin_Plan_Update.zip in your Download folder, and run this again."
   fi
   if [ ! -d "$HOME/storage/downloads" ]; then
@@ -66,11 +72,9 @@ rm -rf "$STAGE"; mkdir -p "$STAGE"
 unzip -q -o "$ZIP" -d "$STAGE" || fail "Could not unzip the file (is the download complete?)."
 SRC="$STAGE/BANA_SITE"
 [ -d "$SRC" ] || fail "The zip has no BANA_SITE folder."
+fi
 
-[ ! -e "$SRC/src/components/auth/OnboardingModal.tsx" ] || fail "this zip still contains the profile popup (OnboardingModal). Use the newest User_and_Admin_Plan_Update.zip."
-if grep -rqs "OnboardingModal" "$SRC/src"; then fail "the profile popup is still referenced in the code. Nothing was pushed."; fi
-for f in package.json package-lock.json index.html vite.config.ts tsconfig.json src/main.tsx src/App.tsx src/pages/ReelsPage.tsx src/lib/reelFit.ts \
-         src/pages/CommentsPage.tsx src/pages/AudioPage.tsx src/pages/DiscoverPage.tsx src/components/feed/StoryCarousel.tsx src/components/reels/ReelUploadModal.tsx \
+for f in package.json package-lock.json index.html vite.config.ts tsconfig.json src/main.tsx src/pages/ReelsPage.tsx src/lib/reelFit.ts \
          admin/package.json admin/index.html admin/src/main.tsx .github/workflows/deploy-pages.yml .github/workflows/ci-and-deploy.yml \
          scripts/build-all.mjs scripts/verify-export.mjs scripts/github-deploy-helper.mjs; do
   [ -e "$SRC/$f" ] || fail "required file is missing from the zip: $f"
@@ -126,7 +130,7 @@ CHANGED="$(git status --porcelain | wc -l | tr -d ' ')"
 say "Files changed compared with GitHub: $CHANGED"
 
 if [ "$CHANGED" -gt 0 ]; then
-  git commit -q -m "BANA update $(date '+%Y-%m-%d %H:%M'): Comments page, Audio page, grouped Stories, Home redesign, Reel editor, profile popup removed" || fail "git commit failed."
+  git commit -q -m "BANA update $(date '+%Y-%m-%d %H:%M'): Audio page, Comments page, grouped Stories, Home redesign, Reel editor, onboarding popup removed" || fail "git commit failed."
   say "Pushing to $SLUG ($BRANCH) ..."
   if ! git push origin "HEAD:$BRANCH" 2>"$WORK/push-error.txt"; then
     # The remote moved while we worked: rebuild on top of its newest state and try once more (still no force push).

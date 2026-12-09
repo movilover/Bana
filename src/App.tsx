@@ -203,7 +203,6 @@ export default function App() {
                         </FeatureRoute>
                       }
                     />
-                    <Route path="/comments/:targetType/:targetId" element={<CommentsPage />} />
                     <Route
                       path="/reels"
                       element={
@@ -332,6 +331,7 @@ export default function App() {
                         </ProtectedRoute>
                       }
                     />
+                    <Route path="/comments/:targetType/:targetId" element={<CommentsPage />} />
                     <Route path="/profile/:username" element={<ProfilePage />} />
                     <Route
                       path="/settings"

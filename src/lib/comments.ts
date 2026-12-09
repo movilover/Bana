@@ -3,7 +3,6 @@ import {
   collection,
   deleteDoc,
   doc,
-  increment,
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
@@ -12,25 +11,6 @@ import { writeBackupAudit } from '@/src/lib/storage/backupEngine';
 import type { BanaComment } from '@/src/types/bana';
 
 const activeCommentMutations = new Set<string>();
-
-/**
- * Keeps the stored `commentsCount` on the post / reel in step with the comments collection so the number
- * survives a refresh or a new login (it used to be bumped only in local React state). Best effort: a failure
- * here never blocks or undoes the comment itself, and the Comments page always shows the live count anyway.
- */
-export async function bumpTargetCommentCount(
-  targetType: 'post' | 'reel',
-  targetId: string,
-  delta: 1 | -1
-): Promise<void> {
-  try {
-    await updateDoc(doc(db, targetType === 'reel' ? 'reels' : 'posts', targetId), {
-      commentsCount: increment(delta),
-    });
-  } catch (err) {
-    console.warn('[comments] could not update stored commentsCount', err);
-  }
-}
 
 export interface CreateCommentParams {
   targetType: 'post' | 'reel';
@@ -75,7 +55,6 @@ export async function createHardenedComment(params: CreateCommentParams): Promis
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    void bumpTargetCommentCount(params.targetType, params.targetId, 1);
     return docRef.id;
   } finally {
     window.setTimeout(() => activeCommentMutations.delete(clientMutationId), 2000);
@@ -83,7 +62,7 @@ export async function createHardenedComment(params: CreateCommentParams): Promis
 }
 
 export async function softDeleteComment(
-  comment: Pick<BanaComment, 'id'> & Partial<Pick<BanaComment, 'targetType' | 'targetId'>>,
+  comment: Pick<BanaComment, 'id'>,
   actorUid: string,
   hasReplies = false
 ): Promise<void> {
@@ -95,7 +74,6 @@ export async function softDeleteComment(
       deletedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    if (comment.targetType && comment.targetId) void bumpTargetCommentCount(comment.targetType, comment.targetId, -1);
     return;
   }
 
@@ -105,7 +83,6 @@ export async function softDeleteComment(
     deletedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
-  if (comment.targetType && comment.targetId) void bumpTargetCommentCount(comment.targetType, comment.targetId, -1);
 }
 
 export async function restoreSoftDeletedComment(

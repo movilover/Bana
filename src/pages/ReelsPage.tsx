@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFeedHides } from '@/src/lib/feedHides';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useMediaQuery } from '@/src/lib/useMediaQuery';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Heart,
   MessageCircle,
@@ -241,6 +240,27 @@ function ReelSlide({
   useEffect(() => {
     if (sharedAudioRef.current) sharedAudioRef.current.muted = muted;
   }, [muted, usesSharedAudio]);
+
+  // Trim chosen in the Reel editor: play only that range and loop inside it.
+  const trimStart = Number(reel.trimStartSeconds ?? 0);
+  const trimEnd = Number(reel.trimEndSeconds ?? 0);
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !(trimEnd > trimStart)) return;
+    const onMeta = () => {
+      if (v.currentTime < trimStart) v.currentTime = trimStart;
+    };
+    const onTime = () => {
+      if (v.currentTime >= trimEnd - 0.05 || v.currentTime < trimStart - 0.2) v.currentTime = trimStart;
+    };
+    v.addEventListener('loadedmetadata', onMeta);
+    v.addEventListener('timeupdate', onTime);
+    onMeta();
+    return () => {
+      v.removeEventListener('loadedmetadata', onMeta);
+      v.removeEventListener('timeupdate', onTime);
+    };
+  }, [trimStart, trimEnd, selectedSrcUrl]);
 
   // Track the reel box size so the fit strategy adapts to any phone, rotation, fullscreen or desktop column.
   useEffect(() => {
@@ -518,13 +538,6 @@ function ReelSlide({
         onLoadedMetadata={(e) => {
           const d = e.currentTarget.duration;
           if (Number.isFinite(d) && d > 0) setDuration(d);
-          if (reel.trimStartSeconds && reel.trimStartSeconds > 0 && e.currentTarget.currentTime < reel.trimStartSeconds) {
-            try {
-              e.currentTarget.currentTime = reel.trimStartSeconds;
-            } catch {
-              /* not seekable yet */
-            }
-          }
           const { videoWidth: vw, videoHeight: vh } = e.currentTarget;
           if (vw > 0 && vh > 0) setNaturalSize({ w: vw, h: vh });
         }}
@@ -548,10 +561,6 @@ function ReelSlide({
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
           setCurrentTime(v.currentTime || 0);
-          // Editor trim: loop inside the chosen range
-          if (reel.trimEndSeconds && reel.trimEndSeconds > 0 && v.currentTime >= reel.trimEndSeconds) {
-            v.currentTime = reel.trimStartSeconds || 0;
-          }
           if (Number.isFinite(v.duration) && v.duration > 0) setDuration(v.duration);
         }}
         className={`relative block w-full h-full cursor-pointer ${
@@ -1052,8 +1061,6 @@ function ReelSlide({
 
 export function ReelsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const isDesktopLayout = useMediaQuery('(min-width: 1024px)');
   const requestedReelId = searchParams.get('reel');
 
   const { firebaseUser, profile, adminRole, settings, platformSettings, blockedUids, updateLocalSettings, openAuthModal, unreadNotifications } = useAuth();
@@ -1600,15 +1607,7 @@ export function ReelsPage() {
                   isFollowingCreator={followingIds.includes(reel.authorId)}
                   onToggleMute={() => setMuted((m) => !m)}
                   onToggleFollow={handleToggleFollow}
-                  onOpenComments={(r) => {
-                    if (isDesktopLayout) {
-                      setCommentReel(r);
-                      return;
-                    }
-                    // Phones: full-screen Comments page. Remember this reel so Back returns to it.
-                    setSearchParams({ reel: r.id }, { replace: true });
-                    navigate(`/comments/reel/${r.id}`);
-                  }}
+                  onOpenComments={(r) => setCommentReel(r)}
                   onOpenShare={(r) => setShareReel(r)}
                   onNotInterested={handleNotInterested}
                   onHideCreator={handleHideCreator}

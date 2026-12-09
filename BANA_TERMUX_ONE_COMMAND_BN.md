@@ -1,3 +1,13 @@
+# BANA_SITE_final: এক কমান্ডে ডিপ্লয় (সর্বশেষ)
+
+`Download/User_and_Admin_Plan/` ফোল্ডারে `BANA_SITE_final.zip` রেখে Termux-এ এই একটা কমান্ড পেস্ট করুন। টোকেন চাইলে পেস্ট করুন (লেখা দেখা যাবে না)।
+
+```
+[ -d ~/storage/downloads ] || termux-setup-storage; pkg install -y git nodejs unzip && D=~/storage/downloads/User_and_Admin_Plan && mkdir -p "$D/BANA_SITE_final" && rm -rf "$D/BANA_SITE_final/BANA_SITE" && unzip -q -o "$D/BANA_SITE_final.zip" -d "$D/BANA_SITE_final" && cd "$D/BANA_SITE_final/BANA_SITE" && BANA_SRC="$PWD" bash bana-oneshot-deploy.sh
+```
+
+---
+
 # সবচেয়ে সহজ উপায় (নতুন, প্রস্তাবিত): একটাই কমান্ড
 
 1. ফোনের **Download** ফোল্ডারে শুধু নতুন `User_and_Admin_Plan_Update.zip` রাখুন (পুরনো কপি মুছে দিন)।

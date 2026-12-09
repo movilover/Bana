@@ -1,0 +1,13 @@
+# BANA UI redesign: change log
+
+New files: src/pages/CommentsPage.tsx, src/lib/commentLive.ts, tests/ui-dom/story-grouping.test.tsx
+Edited: App.tsx (one route), PostCard.tsx, StoryCarousel.tsx, DiscoverPage.tsx, AudioPage.tsx, ReelUploadModal.tsx, ReelsPage.tsx (trim playback), types/bana.ts (two optional fields)
+Not touched: auth, profiles, messaging, groups, marketplace, monetization, admin package, Firestore rules, schemas, backend.
+
+Bug fixed: comment counts and comment-reaction totals reverted after refresh because the stored counters
+(posts.commentsCount, comments.likesCount) are only maintained by Cloud Functions (not running on Spark). The comment and
+reaction documents were saved, but the numbers shown came from the stale counters. The UI now counts the real documents.
+
+Known limits: see the chat summary.
+
+Update: the "Complete Your BANA Profile" onboarding popup was removed (OnboardingModal.tsx deleted, its render removed from App.tsx). No other file referenced it.
