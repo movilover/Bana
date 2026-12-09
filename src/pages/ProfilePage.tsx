@@ -3,6 +3,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useFeedHides } from '@/src/lib/feedHides';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
+  Briefcase,
   CalendarDays,
   Camera,
   MapPin,
@@ -180,6 +181,7 @@ export function ProfilePage() {
   const [editBio, setEditBio] = useState('');
   const [editLocation, setEditLocation] = useState('');
   const [editWebsite, setEditWebsite] = useState('');
+  const [editWorkplace, setEditWorkplace] = useState('');
   const [editCategory, setEditCategory] = useState('');
   const [editLayout, setEditLayout] = useState<'list' | 'grid'>('list');
   const [editAccent, setEditAccent] = useState<ProfileAccent>('blue');
@@ -609,6 +611,7 @@ export function ProfilePage() {
     setEditBio(targetUser.bio || '');
     setEditLocation(targetUser.location || '');
     setEditWebsite(targetUser.website || '');
+    setEditWorkplace(targetUser.workplace || '');
     setEditCategory(targetUser.creatorCategory || '');
     setEditLayout(targetUser.profileLayout === 'grid' ? 'grid' : 'list');
     setEditAccent(targetUser.profileAccent || 'blue');
@@ -696,6 +699,7 @@ export function ProfilePage() {
         bio: editBio.trim().slice(0, 300),
         location: editLocation.trim().slice(0, 80),
         website: editWebsite.trim().slice(0, 140),
+        ...(editWorkplace.trim() !== (targetUser.workplace || '') ? { workplace: editWorkplace.trim().slice(0, 80) } : {}),
         creatorCategory: editCategory.trim().slice(0, 50),
         profileLayout: editLayout,
         profileAccent: editAccent,
@@ -856,6 +860,16 @@ export function ProfilePage() {
                   <ResilientImage src={targetUser.coverUrl} alt="Cover" className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-[#06215f] via-[#0a3fae] to-[#0866FF]" />
+                )}
+                {isMe && (
+                  <button
+                    type="button"
+                    onClick={openEditModal}
+                    aria-label="Change cover photo"
+                    className="absolute top-3 right-3 inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-sm text-white text-xs font-semibold"
+                  >
+                    <Camera className="w-4 h-4" /> Cover
+                  </button>
                 )}
               </div>
 
@@ -1138,6 +1152,12 @@ export function ProfilePage() {
                   )}
 
                   <div className="order-7 w-full max-w-xl space-y-2 text-sm text-neutral-700 dark:text-neutral-300 text-left">
+                    {targetUser.workplace && (
+                      <p className="inline-flex w-full items-center gap-2.5">
+                        <Briefcase className="w-4 h-4 text-neutral-500 shrink-0" /> Works at{' '}
+                        <strong className="font-semibold">{targetUser.workplace}</strong>
+                      </p>
+                    )}
                     {showLocationPublic && targetUser.location && (
                       <p className="inline-flex w-full items-center gap-2.5">
                         <MapPin className="w-4 h-4 text-neutral-500 shrink-0" /> Lives in{' '}
@@ -2179,6 +2199,14 @@ export function ProfilePage() {
                 onChange={(e) => setEditWebsite(e.target.value)}
                 placeholder="Website URL"
                 className="w-full h-10 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-3 text-sm"
+              />
+              <input
+                type="text"
+                value={editWorkplace}
+                onChange={(e) => setEditWorkplace(e.target.value)}
+                placeholder="Works at (e.g. BANA)"
+                aria-label="Works at"
+                className="w-full h-10 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-3 text-sm sm:col-span-2"
               />
             </div>
 

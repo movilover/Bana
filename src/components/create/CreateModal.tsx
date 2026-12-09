@@ -16,6 +16,8 @@ import {
   FolderOpen,
   Type,
   Upload,
+  Smile,
+  Globe,
 } from 'lucide-react';
 import {
   collection,
@@ -98,6 +100,18 @@ interface CreateModalProps {
 }
 
 // Post-family kinds only. Story and Reel are separate screens and never appear inside the Post screen.
+const QUICK_EMOJIS = ['😀', '😂', '😍', '🥰', '😎', '🤩', '😢', '😡', '👍', '🙏', '🔥', '🎉', '❤️', '💙', '✨', '🌸', '😴', '🤔', '😮', '😇', '👏', '💪', '🌍', '☕'];
+const FEELINGS = [
+  { emoji: '😊', label: 'happy' },
+  { emoji: '🥰', label: 'loved' },
+  { emoji: '😎', label: 'cool' },
+  { emoji: '🤩', label: 'excited' },
+  { emoji: '🙏', label: 'blessed' },
+  { emoji: '😢', label: 'sad' },
+  { emoji: '😴', label: 'tired' },
+  { emoji: '😡', label: 'angry' },
+];
+
 const POST_MODES: { id: CreateMode; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'text', label: 'Post', icon: FileText },
   { id: 'image', label: 'Photos', icon: ImageIcon },
@@ -135,6 +149,7 @@ export function CreateModal({
   const [hashtagsRaw, setHashtagsRaw] = useState('');
   const [taggedRaw, setTaggedRaw] = useState('');
   const [locationName, setLocationName] = useState('');
+  const [tray, setTray] = useState<null | 'emoji' | 'feeling'>(null);
   const [visibility, setVisibility] = useState<PostVisibility>('public');
   const [category, setCategory] = useState<DiscoveryCategory>('Entertainment');
   const [soundName, setSoundName] = useState('Original Audio');
@@ -886,12 +901,12 @@ export function CreateModal({
       <div className="flex items-center gap-3">
         <Avatar src={profile.avatarUrl} name={profile.displayName} size="md" />
         <div className="min-w-0">
-          <p className="text-sm font-bold text-neutral-950 dark:text-white truncate">{profile.displayName}</p>
+          <p className="text-[15px] font-bold text-neutral-950 dark:text-white truncate">{profile.displayName}</p>
           <select
             aria-label="Post Visibility"
             value={visibility}
             onChange={(e) => setVisibility(e.target.value as PostVisibility)}
-            className="mt-0.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900 text-xs font-semibold text-neutral-800 dark:text-neutral-200 px-2 py-1 outline-none focus:border-brand"
+            className="mt-0.5 rounded-full bg-[#E9F1FF] dark:bg-neutral-800 text-xs font-semibold text-brand dark:text-neutral-200 px-3 py-1 outline-none focus:ring-2 focus:ring-brand/30"
           >
             <option value="public">Public</option>
             <option value="followers">Followers</option>
@@ -901,7 +916,9 @@ export function CreateModal({
         </div>
       </div>
 
-      <Segmented items={POST_MODES} value={mode} onChange={switchPostMode} />
+      <div className="sr-only">
+        <Segmented items={POST_MODES} value={mode} onChange={switchPostMode} />
+      </div>
 
       {showDrafts && (
         <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/60 p-4 space-y-3">
@@ -951,14 +968,14 @@ export function CreateModal({
         <HashtagTextarea
           value={content}
           onChange={setContent}
-          rows={mode === 'text' ? 6 : 3}
+          rows={mode === 'text' ? 5 : 3}
           ariaLabel={mode === 'text' ? 'Post text' : 'Caption'}
           placeholder={
             mode === 'text'
               ? `What's on your mind, ${(profile.displayName || '').split(' ')[0] || 'friend'}?`
               : 'Write a caption... (use # for hashtags)'
           }
-          className={`${textareaCls} text-base`}
+          className="w-full bg-transparent border-0 p-0 text-lg leading-snug text-neutral-950 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-0 resize-none"
         />
       )}
 
@@ -1086,6 +1103,108 @@ export function CreateModal({
         </div>
       )}
 
+      {/* Attachments: Photo / Video / Poll / Voice (tap again to go back to a plain post) */}
+      <div className="grid grid-cols-4 gap-2" role="group" aria-label="Add to your post">
+        {(
+          [
+            { id: 'image', label: 'Photo', icon: ImageIcon, tone: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30' },
+            { id: 'video', label: 'Video', icon: Video, tone: 'text-sky-600 bg-sky-50 dark:bg-sky-950/30' },
+            { id: 'poll', label: 'Poll', icon: BarChart2, tone: 'text-brand bg-blue-50 dark:bg-blue-950/30' },
+            { id: 'voice', label: 'Voice', icon: Mic, tone: 'text-rose-600 bg-rose-50 dark:bg-rose-950/30' },
+          ] as const
+        ).map((t) => {
+          const Icon = t.icon;
+          const active = mode === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => switchPostMode(active ? 'text' : (t.id as CreateMode))}
+              className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl py-3 text-xs font-semibold border transition-colors ${
+                active ? 'border-brand bg-brand/5 text-brand' : 'border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-900'
+              }`}
+            >
+              <span className={`h-9 w-9 rounded-xl flex items-center justify-center ${t.tone}`}>
+                <Icon className="w-5 h-5" />
+              </span>
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {mode !== 'poll' && mode !== 'voice' && (
+        <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800">
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+            <span className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">Add to your post</span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setTray((t) => (t === 'emoji' ? null : 'emoji'))}
+                aria-label="Emoji"
+                aria-pressed={tray === 'emoji'}
+                className={`h-10 w-10 rounded-full flex items-center justify-center text-amber-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 ${tray === 'emoji' ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
+              >
+                <Smile className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setTray((t) => (t === 'feeling' ? null : 'feeling'))}
+                aria-label="Feeling or activity"
+                aria-pressed={tray === 'feeling'}
+                className={`h-10 w-10 rounded-full flex items-center justify-center text-[20px] leading-none hover:bg-neutral-100 dark:hover:bg-neutral-800 ${tray === 'feeling' ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
+              >
+                🙂
+              </button>
+              <button
+                type="button"
+                onClick={locationName ? () => setLocationName('') : detectLocation}
+                aria-label={locationName ? `Remove check-in ${locationName}` : 'Check in with your location'}
+                className={`h-10 w-10 rounded-full flex items-center justify-center hover:bg-neutral-100 dark:hover:bg-neutral-800 ${locationName ? 'text-brand bg-brand/10' : 'text-rose-500'}`}
+              >
+                <MapPin className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+          {tray && (
+            <div className="px-3 pb-3">
+              {tray === 'emoji' ? (
+                <div className="grid grid-cols-8 gap-1">
+                  {QUICK_EMOJIS.map((e) => (
+                    <button
+                      key={e}
+                      type="button"
+                      onClick={() => setContent((c) => c + e)}
+                      className="h-10 rounded-lg text-xl hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                      aria-label={`Insert ${e}`}
+                    >
+                      {e}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {FEELINGS.map((f) => (
+                    <button
+                      key={f.label}
+                      type="button"
+                      onClick={() => {
+                        setContent((c) => `${c.replace(/ — feeling [^\n]*$/, '').trimEnd()} — feeling ${f.emoji} ${f.label}`.trimStart());
+                        setTray(null);
+                      }}
+                      className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left"
+                    >
+                      <span className="text-xl">{f.emoji}</span> feeling {f.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <details className="group rounded-2xl border border-neutral-200 dark:border-neutral-800">
         <summary className="cursor-pointer select-none list-none px-4 py-3 text-sm font-semibold text-neutral-800 dark:text-neutral-200 flex items-center justify-between">
           More options
@@ -1118,21 +1237,11 @@ export function CreateModal({
         </div>
       </details>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={detectLocation} className={`${btnSecondary} !min-h-[40px] !text-xs`}>
-          <MapPin className="w-4 h-4" />
-          {locationName ? locationName : 'Add Location'}
-        </button>
-        {locationName && (
-          <button
-            type="button"
-            onClick={() => setLocationName('')}
-            className="text-xs text-neutral-500 hover:text-brand min-h-[40px] px-2"
-          >
-            Clear
-          </button>
-        )}
-      </div>
+      {locationName && (
+        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-brand">
+          <MapPin className="w-3.5 h-3.5" /> Checked in at {locationName}
+        </p>
+      )}
 
       {progress}
     </ModalShell>

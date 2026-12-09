@@ -42,6 +42,8 @@ export interface BanaUser {
   coverUrl?: string;
   location?: string;
   website?: string;
+  /** Optional "Works at" line shown on the profile. */
+  workplace?: string;
   creatorCategory?: string;
   interests?: DiscoveryCategory[];
   onboardingCompleted?: boolean;

@@ -31,3 +31,8 @@ Update 5: design pass from the reference sheet
 - Story viewer (Design 2): bigger frame, author header, "N Views" + overlapping reaction chips, Reply... with send; the 7-reaction hold-to-react bar is unchanged.
 - Profile (Design 2): blue cover, centred avatar with camera button, centred name/handle, action buttons, 4 stat columns, info list, About card, pill tabs. All buttons and logic unchanged.
 - Calls (Design 2): navy gradient, blue-ring avatar, Decline / Mute ringtone / Accept. CallContext only gained silenceRingtone().
+
+Update 6: Create Post (Design 1), profile cover/work info
+- CreateModal: borderless "What's on your mind?" input, audience pill, Photo / Video / Poll / Voice tiles (tap again to go back to a plain post), "Add to your post" bar (emoji, feeling/activity, check-in). Posting, drafts, uploads, polls, voice and progress code unchanged. The Post/Photos/Video tab switcher is kept (screen-reader only).
+- ProfilePage: "Cover" button on your own profile (opens the existing edit dialog), optional "Works at" field (saved only when changed).
+- types/bana.ts: optional BanaUser.workplace.
