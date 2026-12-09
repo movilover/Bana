@@ -23,6 +23,8 @@ import {
   CornerDownRight,
   X,
   Maximize2,
+  Volume2,
+  VolumeX,
   UserCheck,
   UserPlus,
   Zap,
@@ -85,7 +87,18 @@ import { logFirestoreError, OperationType, formatFirebaseErrorMessage } from '@/
 import { blockUser } from '@/src/lib/socialGraph';
 import { submitReport } from '@/src/lib/reports';
 import { recordVideoFeedback } from '@/src/lib/videoDistribution';
-import { detectNetworkSavingMode } from '@/src/lib/videoUtils';
+import { MIN_RATIO as _FOCUS_MIN_RATIO } from '@/src/lib/feedVideoFocus';
+
+/** Feed videos start playing when this share of the video is on screen (and pause again below it). */
+const FEED_AUTOPLAY_RATIO = Math.max(0.65, _FOCUS_MIN_RATIO);
+/** Only the phone's explicit Data Saver blocks feed autoplay. Slow-network guesses (3G) no longer do: videos are muted and load lazily. */
+function isDataSaverOn(): boolean {
+  try {
+    return Boolean((navigator as any)?.connection?.saveData);
+  } catch {
+    return false;
+  }
+}
 import {
   claimFeedPlayback,
   getFeedVideoFocusSnapshot,
@@ -171,13 +184,20 @@ export function PostCard({
   const [videoLoading, setVideoLoading] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [videoInView, setVideoInView] = useState(false);
+  const [feedMuted, setFeedMuted] = useState(true);
   useEffect(() => {
     const el = postVideoRef.current;
     if (!el || post.type !== 'video' || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver(
       ([e]) => {
-        setVideoInView(e.isIntersecting && e.intersectionRatio >= 0.5);
-        reportFeedVideoVisibility(post.id, e.isIntersecting ? e.intersectionRatio : 0);
+        // Play when about 65% of the video is visible. A video taller than the screen can never be 65% visible,
+        // so covering most of the screen height counts as well.
+        const vh = window.innerHeight || 1;
+        const screenCover = e.isIntersecting ? e.intersectionRect.height / vh : 0;
+        const visible = e.isIntersecting ? Math.max(e.intersectionRatio, screenCover >= 0.65 ? 0.65 : 0) : 0;
+        const playable = visible >= FEED_AUTOPLAY_RATIO;
+        setVideoInView(playable);
+        reportFeedVideoVisibility(post.id, playable ? visible : 0);
       },
       { threshold: [0, 0.25, 0.5, 0.65, 0.8, 1] }
     );
@@ -205,7 +225,7 @@ export function PostCard({
     const el = postVideoRef.current;
     if (!el || post.type !== 'video') return;
     if (videoInView && feedActive) {
-      if (userPausedRef.current || detectNetworkSavingMode() || document.hidden) return;
+      if (userPausedRef.current || isDataSaverOn() || document.hidden) return;
       if (!userUnmutedRef.current) el.muted = true; // browser autoplay policy requires muted
       try {
         const played = el.play?.();
@@ -233,7 +253,7 @@ export function PostCard({
           autoPausedRef.current = true;
           el.pause?.();
         }
-      } else if (videoInView && feedActive && !userPausedRef.current && !detectNetworkSavingMode()) {
+      } else if (videoInView && feedActive && !userPausedRef.current && !isDataSaverOn()) {
         try {
           const played = el.play?.();
           if (played && typeof played.catch === 'function') played.catch(() => {});
@@ -1061,6 +1081,7 @@ export function PostCard({
                 onVolumeChange={() => {
                   const v = postVideoRef.current;
                   if (v && !v.muted) userUnmutedRef.current = true;
+                  if (v) setFeedMuted(v.muted);
                 }}
                 onError={() => {
                   if (!videoFallbackActive && post.backupUrl) {
@@ -1101,6 +1122,21 @@ export function PostCard({
                 </div>
               )}
               <MidRollAd videoRef={postVideoRef} postId={post.id} />
+              <button
+                type="button"
+                onClick={() => {
+                  const v = postVideoRef.current;
+                  if (!v) return;
+                  v.muted = !v.muted;
+                  userUnmutedRef.current = !v.muted;
+                  setFeedMuted(v.muted);
+                }}
+                aria-label={feedMuted ? 'Turn sound on' : 'Turn sound off'}
+                aria-pressed={!feedMuted}
+                className="absolute top-3 left-3 z-10 h-9 w-9 rounded-full bg-black/65 hover:bg-black/85 backdrop-blur-sm text-white flex items-center justify-center transition-colors shadow"
+              >
+                {feedMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              </button>
               <button
                 type="button"
                 onClick={() => setFullscreenVideoOpen(true)}
@@ -1208,7 +1244,7 @@ export function PostCard({
 
           <button
             type="button"
-            onClick={() => (post.type === 'video' ? setVideoCommentsOpen(true) : navigate(`/comments/post/${post.id}`))}
+            onClick={() => setVideoCommentsOpen(true)}
             className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white min-h-[38px] transition-colors"
           >
             <MessageCircle className="w-4 h-4" />

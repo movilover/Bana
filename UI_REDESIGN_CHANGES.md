@@ -20,3 +20,8 @@ Update 3: Comments sheet + Story reactions
 - Replies to a reply attach to the top-level comment.
 - StoryReactionBar (new): 7 reactions, press-and-hold floating animation, saves one reaction per user to the existing postLikes document.
 - ReelsPage: only the comment counter now uses the live count; the video player is untouched.
+
+Update 4: photo comments sheet, feed autoplay, calling UI, call history in chat
+- PostCard: Comment on any post (photo, text, video) opens the shared ReelCommentsPanel bottom sheet (targetType "post"); the /comments page is no longer linked. Feed autoplay now starts at 65% visible; only the phone's explicit Data Saver blocks it (3G guess removed); sound on/off button added.
+- GlobalCallOverlay: Messenger-style incoming / outgoing / active call screens (UI only; WebRTC & signaling untouched) + "caller cancelled" notice.
+- New CallCards.tsx + MessengerPage: each real call (calls collection) is shown as a card in the 1-to-1 chat (completed with duration, missed, cancelled, no answer, declined, failed) with Call back / Call again. No new documents, no migration.

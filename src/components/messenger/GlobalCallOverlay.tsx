@@ -6,6 +6,7 @@ import {
   MonitorUp,
   Phone,
   PhoneForwarded,
+  PhoneMissed,
   PhoneOff,
   SwitchCamera,
   UserMinus,
@@ -129,15 +130,15 @@ function CallButton({
   ariaLabel?: string;
   title?: string;
 }) {
-  const dim = size === 'lg' ? 'h-14 w-14' : 'h-12 w-12';
+  const dim = size === 'lg' ? 'h-[68px] w-[68px]' : 'h-14 w-14';
   const color =
     tone === 'danger'
-      ? 'bg-red-500 hover:bg-red-600 text-white'
+      ? 'bg-[#F02849] hover:bg-[#d91f40] text-white shadow-[0_8px_24px_rgba(240,40,73,0.45)]'
       : tone === 'success'
-      ? 'bg-emerald-500 hover:bg-emerald-600 text-white'
+      ? 'bg-[#31A24C] hover:bg-[#2a8c41] text-white shadow-[0_8px_24px_rgba(49,162,76,0.45)]'
       : active
       ? 'bg-white text-neutral-900'
-      : 'bg-white/12 hover:bg-white/20 text-white';
+      : 'bg-white/15 hover:bg-white/25 text-white backdrop-blur';
   return (
     <div className="flex flex-col items-center gap-1.5">
       <button
@@ -149,30 +150,57 @@ function CallButton({
       >
         {children}
       </button>
-      <span className="text-[11px] font-medium text-white/75">{label}</span>
+      <span className="text-xs font-medium text-white/80">{label}</span>
     </div>
   );
 }
 
-/** Calm dark backdrop with a very soft glow (and a faint blurred copy of the profile picture). */
+/** Messenger-style dark gradient with a blurred copy of the profile picture. */
 function CallBackdrop({ avatar }: { avatar?: string }) {
   return (
     <>
-      <div className="absolute inset-0 bg-[#0a0e18]" aria-hidden="true" />
+      <div className="absolute inset-0 bg-[#050816]" aria-hidden="true" />
       {avatar && (
         <img
           src={avatar}
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover opacity-25 blur-3xl scale-125"
+          className="absolute inset-0 h-full w-full object-cover opacity-30 blur-3xl scale-125"
         />
       )}
       <div
         className="absolute inset-0"
-        style={{ background: 'radial-gradient(70% 45% at 50% 28%, rgba(150,165,215,0.22), rgba(10,14,24,0) 70%), linear-gradient(180deg, rgba(10,14,24,0.35), rgba(8,11,19,0.92))' }}
+        style={{
+          background:
+            'radial-gradient(80% 50% at 50% 22%, rgba(52,92,214,0.42), rgba(5,8,22,0) 70%), radial-gradient(60% 40% at 50% 100%, rgba(88,52,190,0.28), rgba(5,8,22,0) 70%), linear-gradient(180deg, rgba(8,12,30,0.35), rgba(4,6,16,0.94))',
+        }}
         aria-hidden="true"
       />
     </>
+  );
+}
+
+/** Large round profile picture; soft ripples while the call is still ringing. */
+function CallAvatar({ src, name, ringing, size = 'lg' }: { src?: string; name: string; ringing: boolean; size?: 'md' | 'lg' }) {
+  const dim = size === 'lg' ? 'h-40 w-40' : 'h-28 w-28';
+  return (
+    <div className={`relative ${dim} flex items-center justify-center`}>
+      {ringing &&
+        [0, 0.8, 1.6].map((delay) => (
+          <span
+            key={delay}
+            aria-hidden="true"
+            className="bana-call-ring absolute inset-0 rounded-full border-2 border-white/35"
+            style={{ animation: `bana-call-ripple 2.4s ease-out ${delay}s infinite` }}
+          />
+        ))}
+      <div
+        className="bana-call-avatar relative h-full w-full rounded-full ring-4 ring-white/20 shadow-[0_20px_60px_rgba(0,0,0,0.55)] overflow-hidden"
+        style={ringing ? { animation: 'bana-call-breathe 2.4s ease-in-out infinite' } : undefined}
+      >
+        <Avatar src={src} name={name} size="xl" className="h-full! w-full!" />
+      </div>
+    </div>
   );
 }
 
@@ -225,6 +253,32 @@ export function GlobalCallOverlay() {
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const [showParticipantsDrawer, setShowParticipantsDrawer] = useState(false);
+
+  // Incoming ring that vanished without the user accepting or declining = the caller cancelled (or it timed out).
+  const [cancelledNotice, setCancelledNotice] = useState<{ name: string; type: 'audio' | 'video' } | null>(null);
+  const lastIncomingRef = useRef<typeof incomingCall>(null);
+  const userRespondedRef = useRef(false);
+  const activeCallSeenRef = useRef(false);
+  activeCallSeenRef.current = Boolean(activeCall);
+  useEffect(() => {
+    const prev = lastIncomingRef.current;
+    lastIncomingRef.current = incomingCall;
+    if (incomingCall) {
+      userRespondedRef.current = false;
+      return;
+    }
+    if (!prev) return;
+    const t = window.setTimeout(() => {
+      if (userRespondedRef.current || activeCallSeenRef.current) return;
+      setCancelledNotice({ name: prev.callerName, type: prev.callType });
+    }, 450);
+    return () => window.clearTimeout(t);
+  }, [incomingCall]);
+  useEffect(() => {
+    if (!cancelledNotice) return;
+    const t = window.setTimeout(() => setCancelledNotice(null), 4500);
+    return () => window.clearTimeout(t);
+  }, [cancelledNotice]);
 
   useEffect(() => {
     if (localVideoRef.current) {
@@ -293,7 +347,7 @@ export function GlobalCallOverlay() {
       : activeCall.status === 'reconnecting'
       ? 'Reconnecting...'
       : activeCall.status === 'calling' && outgoing
-      ? 'Ringing...'
+      ? 'Calling...'
       : 'Connecting...'
     : 'Call ended';
 
@@ -308,7 +362,7 @@ export function GlobalCallOverlay() {
     : 'Default speaker';
 
   const controls = (activeCall || activeGroupCall) && (
-    <div className="flex flex-wrap items-start justify-center gap-5">
+    <div className="flex flex-wrap items-start justify-center gap-x-6 gap-y-4 rounded-[28px] bg-white/[0.07] backdrop-blur-xl border border-white/10 px-6 py-4">
       <CallButton label={micMuted ? 'Unmute' : 'Mute'} active={micMuted} onClick={toggleMic} ariaLabel={micMuted ? 'Unmute microphone' : 'Mute microphone'}>
         {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
       </CallButton>
@@ -346,28 +400,61 @@ export function GlobalCallOverlay() {
 
   return (
     <>
+      {/* 0. The caller cancelled before we answered */}
+      {cancelledNotice && !incomingCall && !activeCall && (
+        <div role="status" className="fixed top-[max(1rem,env(safe-area-inset-top))] inset-x-4 z-[85] flex justify-center pointer-events-none">
+          <div className="pointer-events-auto inline-flex items-center gap-2.5 rounded-2xl bg-neutral-900/95 text-white shadow-2xl border border-white/10 px-4 py-3 text-sm">
+            <span className="h-8 w-8 rounded-full bg-[#F02849]/20 text-[#ff6b84] flex items-center justify-center">
+              <PhoneMissed className="w-4 h-4" />
+            </span>
+            <span>
+              <strong className="font-semibold">{cancelledNotice.name}</strong> cancelled the {cancelledNotice.type} call
+            </span>
+            <button type="button" onClick={() => setCancelledNotice(null)} className="ml-1 text-white/60 hover:text-white text-xs underline">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1. Incoming 1-to-1 call: avatar, name, who is calling, Decline / Accept */}
       {incomingCall && !activeCall && !activeGroupCall && (
         <div role="dialog" aria-label="Incoming BANA Call" className="fixed inset-0 z-[80] overflow-hidden text-white">
           <CallBackdrop avatar={incomingCall.callerAvatar} />
-          <div className="relative h-full flex flex-col items-center justify-between px-6 pt-[max(4rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))]">
-            <div className="flex flex-col items-center gap-3 text-center">
-              <p className="text-xs font-medium uppercase tracking-[0.18em] text-white/60">
-                Incoming {incomingCall.callType} call
+          <div className="relative h-full flex flex-col items-center justify-between px-6 pt-[max(4rem,env(safe-area-inset-top))] pb-[max(3.5rem,env(safe-area-inset-bottom))]">
+            <div className="flex flex-col items-center gap-4 text-center">
+              <p className="text-sm font-medium text-white/70 tracking-wide">
+                Incoming {incomingCall.callType === 'video' ? 'Video' : 'Audio'} Call
               </p>
-              <div className="relative h-36 w-36 rounded-full ring-2 ring-white/70 shadow-2xl overflow-hidden">
-                <Avatar src={incomingCall.callerAvatar} name={incomingCall.callerName} size="xl" className="h-full! w-full!" />
-              </div>
-              <p className="text-2xl font-semibold truncate max-w-[80vw]">{incomingCall.callerName}</p>
-              <p className="text-sm text-white/65">BANA is calling you...</p>
+              <CallAvatar src={incomingCall.callerAvatar} name={incomingCall.callerName} ringing />
+              <p className="text-3xl font-semibold truncate max-w-[85vw] mt-2">{incomingCall.callerName}</p>
+              <p className="text-sm text-white/65 animate-pulse">BANA {incomingCall.callType} call...</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-14">
-              <CallButton label="Decline" tone="danger" size="lg" onClick={rejectIncomingCall} ariaLabel="Decline call">
-                <PhoneOff className="w-6 h-6" />
+            <div className="grid grid-cols-2 gap-16">
+              <CallButton
+                label="Decline"
+                tone="danger"
+                size="lg"
+                onClick={() => {
+                  userRespondedRef.current = true;
+                  void rejectIncomingCall();
+                }}
+                ariaLabel="Decline call"
+              >
+                <PhoneOff className="w-7 h-7" />
               </CallButton>
-              <CallButton label="Accept" tone="success" size="lg" onClick={acceptIncomingCall} ariaLabel="Accept call">
-                {incomingCall.callType === 'video' ? <Video className="w-6 h-6" /> : <Phone className="w-6 h-6" />}
+              <CallButton
+                label="Accept"
+                tone="success"
+                size="lg"
+                onClick={() => {
+                  userRespondedRef.current = true;
+                  void acceptIncomingCall();
+                }}
+                ariaLabel="Accept call"
+              >
+                {incomingCall.callType === 'video' ? <Video className="w-7 h-7" /> : <Phone className="w-7 h-7" />}
               </CallButton>
             </div>
           </div>
@@ -543,10 +630,8 @@ export function GlobalCallOverlay() {
                   <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
                   {!remoteStream && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0a0e18]">
-                      <div className="h-28 w-28 rounded-full ring-2 ring-white/60 overflow-hidden">
-                        <Avatar src={peerAvatar} name={peerName} size="xl" className="h-full! w-full!" />
-                      </div>
-                      <p className="text-xs text-white/60">{connected ? 'Waiting for video...' : statusText}</p>
+                      <CallAvatar src={peerAvatar} name={peerName} ringing={!connected} size="md" />
+                      <p className="text-sm text-white/70">{connected ? 'Waiting for video...' : statusText}</p>
                     </div>
                   )}
                   <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/60 to-transparent pointer-events-none" />
@@ -568,19 +653,17 @@ export function GlobalCallOverlay() {
                 <div className="flex-1" />
               </>
             ) : (
-              /* ── 1-to-1 audio: profile picture centred, name, status / timer ── */
-              <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center">
-                <div className="relative h-36 w-36 rounded-full ring-2 ring-white/70 shadow-2xl overflow-hidden">
-                  <Avatar src={peerAvatar} name={peerName} size="xl" className="h-full! w-full!" />
-                </div>
-                <p className="text-2xl font-semibold truncate max-w-[80vw]">{peerName}</p>
+              /* ── 1-to-1 audio: big pulsing profile picture, name, status / timer ── */
+              <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center">
+                <CallAvatar src={peerAvatar} name={peerName} ringing={!connected} />
+                <p className="text-3xl font-semibold truncate max-w-[85vw] mt-2">{peerName}</p>
                 {connected ? (
                   <div className="space-y-0.5">
-                    <p className="font-mono tabular-nums text-lg text-white/90">{formatDurationClock(callDurationSeconds)}</p>
+                    <p className="font-mono tabular-nums text-xl text-white/90">{formatDurationClock(callDurationSeconds)}</p>
                     <p className="text-xs text-emerald-400">Connected</p>
                   </div>
                 ) : (
-                  <p className="text-base text-white/65">{statusText}</p>
+                  <p className="text-base text-white/70 animate-pulse">{statusText}</p>
                 )}
                 <audio ref={remoteAudioRef} autoPlay />
               </div>

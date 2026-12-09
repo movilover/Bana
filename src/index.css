@@ -216,3 +216,16 @@
 @media (prefers-reduced-motion: reduce) {
   [class*="bana-sheet-up"] { animation: none !important; }
 }
+
+/* Call screens: soft ripple behind the caller's picture while a call is ringing */
+@keyframes bana-call-ripple {
+  0% { transform: scale(1); opacity: .55; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+@keyframes bana-call-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bana-call-ring, .bana-call-avatar { animation: none !important; }
+}

@@ -82,6 +82,7 @@ import { ReportDialog } from '@/src/components/common/ReportDialog';
 import { VoicePlayer, VoiceRecorder } from '@/src/components/voice/VoiceRecorderAndPlayer';
 import { GroupManageModal } from '@/src/components/messenger/GroupManageModal';
 import { CallHistoryView } from '@/src/components/messenger/CallHistoryView';
+import { CallHistoryCard, callCreatedMs, useConversationCalls } from '@/src/components/messenger/CallCards';
 import {
   compressImageFile,
   formatRelativeTime,
@@ -302,6 +303,26 @@ export function MessengerPage() {
   }, [firebaseUser?.uid, convLimit, convReload]);
 
   const activeConv = conversations.find((c) => c.id === conversationId) || null;
+
+  // Call history shown inside the chat (1-to-1 conversations): one card per real call, placed by time.
+  const threadCalls = useConversationCalls(activeConv && !activeConv.isGroup ? activeConv.id : null, firebaseUser?.uid);
+  const { callSlots, callTail } = React.useMemo(() => {
+    const slots = new Map<string, typeof threadCalls>();
+    const tail: typeof threadCalls = [];
+    threadCalls.forEach((call) => {
+      const t = callCreatedMs(call);
+      const next = messages.find((m) => getCreatedMs(m.createdAt) > t);
+      if (next) slots.set(next.id, [...(slots.get(next.id) || []), call]);
+      else tail.push(call);
+    });
+    return { callSlots: slots, callTail: tail };
+  }, [threadCalls, messages]);
+  const callCount = threadCalls.length;
+  useEffect(() => {
+    if (!callCount) return;
+    const t = window.setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 120);
+    return () => window.clearTimeout(t);
+  }, [callCount]);
   const chatAccent = (activeConv?.id && settings?.chatAccentByConv?.[activeConv.id]) || settings?.chatAccent || 'brand';
   const setChatAccentForThisChat = (a: string | null) => {
     if (!activeConv?.id) return;
@@ -1783,7 +1804,7 @@ export function MessengerPage() {
                 {messagesError && (
                   <ErrorNotice message={messagesError} onRetry={() => setMessagesReload((n) => n + 1)} />
                 )}
-                {!messagesLoading && !messagesError && messages.length === 0 && (
+                {!messagesLoading && !messagesError && messages.length === 0 && callCount === 0 && (
                   <div className="py-16 text-center space-y-1.5">
                     <p className="text-sm font-semibold">No messages yet</p>
                     <p className="text-xs text-neutral-500">Say hello to start the conversation.</p>
@@ -1827,8 +1848,12 @@ export function MessengerPage() {
                     Date.now() - getCreatedMs(m.createdAt) <= EDIT_WINDOW_MS;
 
                   return (
+                    <React.Fragment key={m.id}>
+                    {!threadSearchQuery.trim() &&
+                      (callSlots.get(m.id) || []).map((call) => (
+                        <CallHistoryCard key={`call-${call.id}`} call={call} uid={firebaseUser.uid} />
+                      ))}
                     <div
-                      key={m.id}
                       id={`msg-${m.id}`}
                       className={`flex flex-col ${mine ? 'items-end' : 'items-start'} group rounded-xl transition-colors duration-500 ${
                         highlightId === m.id ? 'bg-neutral-100 dark:bg-neutral-900' : ''
@@ -2120,8 +2145,11 @@ export function MessengerPage() {
                         </div>
                       )}
                     </div>
+                    </React.Fragment>
                   );
                 })}
+                {!threadSearchQuery.trim() &&
+                  callTail.map((call) => <CallHistoryCard key={`call-${call.id}`} call={call} uid={firebaseUser.uid} />)}
                 <div ref={bottomRef} />
               </div>
 
