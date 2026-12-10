@@ -25,9 +25,11 @@ const ADMIN_URL: string = (import.meta.env.VITE_ADMIN_URL || '').trim();
 export function ProfileDropdown({
   isOpen,
   onClose,
+  align = 'right',
 }: {
   isOpen: boolean;
   onClose: () => void;
+  align?: 'left' | 'right';
 }) {
   const { profile, adminRole, updateLocalSettings, logout } = useAuth();
   const { themeMode, setThemeMode } = useTheme();
@@ -53,7 +55,7 @@ export function ProfileDropdown({
     <div
       role="menu"
       aria-label="Account menu"
-      className="animate-dropdown-in absolute right-0 top-12 w-64 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-2xl z-40 overflow-hidden"
+      className={`animate-dropdown-in absolute ${align === 'left' ? 'left-0' : 'right-0'} top-12 w-64 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-2xl z-40 overflow-hidden`}
     >
       {/* Profile header summary */}
       <Link

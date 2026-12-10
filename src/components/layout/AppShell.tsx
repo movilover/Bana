@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Bookmark,
   X,
+  MoreVertical,
 } from 'lucide-react';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useToast } from '@/src/contexts/ToastContext';
@@ -60,6 +61,8 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const [dismissBanner, setDismissBanner] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
 
@@ -70,6 +73,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
   useEffect(() => {
     setNotifOpen(false);
     setProfileMenuOpen(false);
+    setMoreMenuOpen(false);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
@@ -77,6 +81,9 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
       if (headerActionsRef.current && !headerActionsRef.current.contains(e.target as Node)) {
         setNotifOpen(false);
         setProfileMenuOpen(false);
+      }
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -86,6 +93,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
       } else if (e.key === 'Escape') {
         setNotifOpen(false);
         setProfileMenuOpen(false);
+        setMoreMenuOpen(false);
       }
     };
     document.addEventListener('pointerdown', onPointerDown);
@@ -286,6 +294,26 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               <Link to="/discover" aria-label="BANA home">
                 <BanaLogo />
               </Link>
+              {profile && (
+                <div ref={moreMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifOpen(false);
+                      setProfileMenuOpen(false);
+                      setMoreMenuOpen((o) => !o);
+                    }}
+                    aria-label="More options and settings"
+                    aria-expanded={moreMenuOpen}
+                    className={`h-9 w-9 rounded-full flex items-center justify-center transition-colors ${
+                      moreMenuOpen ? 'bg-brand/15 text-brand' : 'bg-[#F3F6FA] dark:bg-neutral-900 hover:bg-neutral-200/80 dark:hover:bg-neutral-800'
+                    }`}
+                  >
+                    <MoreVertical className="w-5 h-5" />
+                  </button>
+                  <ProfileDropdown isOpen={moreMenuOpen} onClose={() => setMoreMenuOpen(false)} align="left" />
+                </div>
+              )}
             </div>
 
             {/* Desktop Search Trigger Bar -> Opens SearchPopup */}

@@ -264,7 +264,10 @@ export function StoryReactionBar({ current, counts, signedIn, onNeedAuth, onComm
               aria-label={`${meta.label}${counts?.[type] ? ` (${counts[type]})` : ''}`}
               aria-pressed={active}
               onPointerDown={(e) => begin(type, e)}
-              onPointerUp={() => finish(true)}
+              onPointerUp={(e) => {
+                finish(true);
+                e.currentTarget.blur();
+              }}
               onPointerCancel={() => finish(false)}
               onContextMenu={(e) => e.preventDefault()}
               onKeyDown={(e) => {
@@ -275,8 +278,8 @@ export function StoryReactionBar({ current, counts, signedIn, onNeedAuth, onComm
                 }
               }}
               className={`relative h-12 w-12 shrink-0 rounded-full flex items-center justify-center select-none touch-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent] transition-transform duration-150 ${
-                holdingThis ? 'scale-125' : active ? 'scale-110' : 'active:scale-110'
-              } ${active ? 'ring-2 ring-white/90' : ''}`}
+                holdingThis ? 'scale-125' : 'active:scale-110'
+              } outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70`}
               style={holdingThis ? { filter: `drop-shadow(0 0 12px ${MOTION[type].glow})` } : undefined}
             >
               <ReactionFace type={type} size={44} />
