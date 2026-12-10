@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Heart, ThumbsUp } from 'lucide-react';
 import type { ReactionType } from '@/src/types/bana';
 import { getReactionMeta } from '@/src/components/feed/ReactionBar';
+import { ReactionIcon } from '@/src/components/feed/ReactionIcons';
 
 /** The seven Story reactions, in display order. */
 export const STORY_REACTION_ORDER: ReactionType[] = ['like', 'love', 'haha', 'care', 'wow', 'sad', 'angry'];
@@ -49,32 +49,7 @@ interface Particle {
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 function ReactionFace({ type, size }: { type: ReactionType; size: number }) {
-  const meta = getReactionMeta(type);
-  if (type === 'love') {
-    return (
-      <span
-        className="flex items-center justify-center rounded-full bg-[#F33E58] text-white"
-        style={{ width: size, height: size }}
-      >
-        <Heart style={{ width: size * 0.55, height: size * 0.55 }} className="fill-current" />
-      </span>
-    );
-  }
-  if (type === 'like') {
-    return (
-      <span
-        className="flex items-center justify-center rounded-full bg-brand text-white"
-        style={{ width: size, height: size }}
-      >
-        <ThumbsUp style={{ width: size * 0.5, height: size * 0.5 }} className="fill-current" />
-      </span>
-    );
-  }
-  return (
-    <span className="flex items-center justify-center leading-none" style={{ width: size, height: size, fontSize: size * 0.82 }}>
-      {meta.emoji}
-    </span>
-  );
+  return <ReactionIcon type={type} size={size} />;
 }
 
 interface StoryReactionBarProps {
@@ -269,7 +244,7 @@ export function StoryReactionBar({ current, counts, signedIn, onNeedAuth, onComm
       <div className="h-8 flex items-center justify-center" aria-live="polite">
         {pill ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-sm px-3.5 py-1.5 text-[15px] font-bold text-white tabular-nums">
-            <span className="text-base leading-none">{getReactionMeta(pill.type).emoji}</span>
+            <ReactionIcon type={pill.type} size={22} />
             {getReactionMeta(pill.type).label} · {pill.count}
           </span>
         ) : (
@@ -304,7 +279,7 @@ export function StoryReactionBar({ current, counts, signedIn, onNeedAuth, onComm
               } ${active ? 'ring-2 ring-white/90' : ''}`}
               style={holdingThis ? { filter: `drop-shadow(0 0 12px ${MOTION[type].glow})` } : undefined}
             >
-              <ReactionFace type={type} size={type === 'like' || type === 'love' ? 44 : 44} />
+              <ReactionFace type={type} size={44} />
             </button>
           );
         })}

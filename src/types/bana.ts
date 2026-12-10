@@ -575,11 +575,14 @@ export interface BanaNotification {
     | 'community'
     | 'marketplace'
     | 'monetization'
-    | 'ad';
+    | 'ad'
+    | 'post';
   title: string;
   body: string;
   linkUrl: string;
   dedupeKey?: string;
+  /** Optional: the notification disappears from the lists after this time (new-post alerts last 24 hours). */
+  expiresAt?: any;
   isRead: boolean;
   createdAt?: any;
 }

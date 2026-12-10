@@ -23,6 +23,9 @@ import {
   CornerDownRight,
   X,
   Maximize2,
+  Globe,
+  Lock,
+  Users,
   Volume2,
   VolumeX,
   UserCheck,
@@ -738,7 +741,7 @@ export function PostCard({
 
   return (
     <>
-      <article className="rounded-[12px] border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)] overflow-hidden transition-shadow hover:shadow-md">
+      <article className="rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)] overflow-hidden transition-shadow hover:shadow-md">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
           <div className="flex items-center gap-3 min-w-0">
@@ -749,7 +752,7 @@ export function PostCard({
               <div className="flex items-center gap-1.5">
                 <Link
                   to={`/profile/${post.authorUsername}`}
-                  className="font-display font-semibold text-sm text-neutral-950 dark:text-white truncate hover:underline"
+                  className="font-display font-bold text-[15px] text-neutral-950 dark:text-white truncate hover:underline"
                 >
                   {post.authorName}
                 </Link>
@@ -764,9 +767,14 @@ export function PostCard({
                 )}
               </div>
               <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 truncate">
-                <span>@{post.authorUsername}</span>
+                <span title={`@${post.authorUsername}`}>{formatRelativeTime(post.createdAt)}</span>
                 <span aria-hidden="true">·</span>
-                <span>{formatRelativeTime(post.createdAt)}</span>
+                <span
+                  className="inline-flex items-center"
+                  title={post.visibility === 'only_me' ? 'Only me' : post.visibility === 'public' ? 'Public' : 'Friends & followers'}
+                >
+                  {post.visibility === 'only_me' ? <Lock className="w-3 h-3" /> : post.visibility === 'public' ? <Globe className="w-3 h-3" /> : <Users className="w-3 h-3" />}
+                </span>
                 {post.category && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -1233,58 +1241,58 @@ export function PostCard({
         </div>
       )}
 
-      {/* Action Bar */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-t border-neutral-100 dark:border-neutral-800/80">
-        <div className="flex items-center gap-1 sm:gap-2">
+      {/* Action Bar: React / Comment / Share share the width equally (Save stays as an icon) */}
+      <div className="flex items-stretch gap-0.5 px-2 py-1 border-t border-neutral-100 dark:border-neutral-800/80">
+        <div className="flex-1 min-w-0 [&>div]:w-full [&>div>button]:w-full [&>div>button]:justify-center [&>div>button]:rounded-xl [&>div>button]:text-[13px]">
           <ReactionPickerButton
             currentReaction={userReaction}
-            totalCount={likesCount}
+            totalCount={0}
             onSelect={handleSelectReaction}
           />
-
-          <button
-            type="button"
-            onClick={() => setVideoCommentsOpen(true)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white min-h-[38px] transition-colors"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>Comment</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenShare}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white min-h-[38px] transition-colors"
-          >
-            <Share2 className="w-4 h-4" />
-            <span>Share</span>
-          </button>
         </div>
 
-        <div className="flex items-center gap-1">
-          {isOwner && !post.isBoosted && (
-            <button
-              type="button"
-              onClick={() => setBoostModalOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand/10 hover:bg-brand/20 text-brand text-xs font-semibold transition-colors"
-            >
-              <Zap className="w-3.5 h-3.5" /> Boost Post
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={toggleSave}
-            aria-label="Save post"
-            className={`p-2 rounded-lg transition-colors ${
-              saved
-                ? 'text-brand'
-                : 'text-neutral-500 hover:text-neutral-950 dark:hover:text-white'
-            }`}
-          >
-            <Bookmark className={`w-4 h-4 ${saved ? 'fill-current' : ''}`} />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setVideoCommentsOpen(true)}
+          className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 text-[13px] font-semibold rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white min-h-[42px] transition-colors"
+        >
+          <MessageCircle className="w-[18px] h-[18px]" />
+          <span>Comment</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleOpenShare}
+          className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 text-[13px] font-semibold rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white min-h-[42px] transition-colors"
+        >
+          <Share2 className="w-[18px] h-[18px]" />
+          <span>Share</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleSave}
+          aria-label="Save post"
+          aria-pressed={saved}
+          className={`shrink-0 w-11 rounded-xl flex items-center justify-center transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
+            saved ? 'text-brand' : 'text-neutral-500 hover:text-neutral-950 dark:hover:text-white'
+          }`}
+        >
+          <Bookmark className={`w-[18px] h-[18px] ${saved ? 'fill-current' : ''}`} />
+        </button>
       </div>
+
+      {isOwner && !post.isBoosted && (
+        <div className="px-3 pb-2.5">
+          <button
+            type="button"
+            onClick={() => setBoostModalOpen(true)}
+            className="w-full inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-brand/10 hover:bg-brand/15 text-brand text-[13px] font-semibold transition-colors"
+          >
+            <Zap className="w-4 h-4" /> Boost Post
+          </button>
+        </div>
+      )}
 
       {/* Comments & Voice Comments */}
       {showComments && (

@@ -1,5 +1,5 @@
 import { submitReport } from '@/src/lib/reports';
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useFeedHides } from '@/src/lib/feedHides';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
@@ -31,6 +31,13 @@ import {
   ShieldAlert,
   LayoutGrid,
   List,
+  FileText,
+  Film,
+  ImageIcon,
+  Info,
+  LineChart,
+  Bookmark,
+  Video as VideoIcon,
   Users,
   Clock,
   Pin,
@@ -71,6 +78,7 @@ import { LiveVerifiedBadge } from '@/src/components/common/LiveVerifiedBadge';
 import { PostCard } from '@/src/components/feed/PostCard';
 import { ConfirmDialog } from '@/src/components/common/ConfirmDialog';
 import { ReelUploadModal } from '@/src/components/reels/ReelUploadModal';
+import { ImageCropModal } from '@/src/components/profile/ImageCropModal';
 import { compressImageFile, formatCompactNumber, uploadMediaWithProgress } from '@/src/lib/mediaUtils';
 import { formatDurationClock } from '@/src/lib/videoUtils';
 import { formatFirebaseErrorMessage, logFirestoreError, OperationType } from '@/src/lib/firebaseErrors';
@@ -182,6 +190,12 @@ export function ProfilePage() {
   const [editLocation, setEditLocation] = useState('');
   const [editWebsite, setEditWebsite] = useState('');
   const [editWorkplace, setEditWorkplace] = useState('');
+  // Quick photo change: tap the camera -> gallery opens -> crop / position -> upload (no separate page).
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
+  const [crop, setCrop] = useState<{ kind: 'avatar' | 'cover'; file: File } | null>(null);
+  const [cropBusy, setCropBusy] = useState(false);
+  const [cropProgress, setCropProgress] = useState<number | null>(null);
   const [editCategory, setEditCategory] = useState('');
   const [editLayout, setEditLayout] = useState<'list' | 'grid'>('list');
   const [editAccent, setEditAccent] = useState<ProfileAccent>('blue');
@@ -648,6 +662,47 @@ export function ProfilePage() {
     }
   };
 
+  const pickProfileImage = (kind: 'avatar' | 'cover', files: FileList | null) => {
+    const f = files?.[0];
+    if (!f) return;
+    if (!f.type.startsWith('image/')) {
+      toast.error('Please choose a photo (JPG, PNG or WebP).');
+      return;
+    }
+    if (f.size > 25 * 1024 * 1024) {
+      toast.error('That photo is too large. Please choose one under 25 MB.');
+      return;
+    }
+    setCrop({ kind, file: f });
+  };
+
+  const saveCroppedImage = async (cropped: File) => {
+    if (!crop || !firebaseUser || !targetUser) return;
+    setCropBusy(true);
+    setCropProgress(2);
+    try {
+      const compressed = await compressImageFile(cropped, crop.kind === 'avatar' ? 800 : 1600);
+      const url = await uploadMediaWithProgress(
+        `users/${firebaseUser.uid}/${crop.kind}_${Date.now()}.jpg`,
+        compressed,
+        (pct) => setCropProgress(pct)
+      );
+      await updateDoc(doc(db, 'users', firebaseUser.uid), {
+        ...(crop.kind === 'avatar' ? { avatarUrl: url } : { coverUrl: url }),
+        updatedAt: serverTimestamp(),
+      });
+      setTargetUser((u) => (u ? { ...u, ...(crop.kind === 'avatar' ? { avatarUrl: url } : { coverUrl: url }) } : u));
+      await refreshProfile();
+      toast.success(crop.kind === 'avatar' ? 'Profile picture updated.' : 'Cover photo updated.');
+      setCrop(null);
+    } catch (err) {
+      toast.error(formatFirebaseErrorMessage(err) || 'Could not update the photo. Please try again.');
+    } finally {
+      setCropBusy(false);
+      setCropProgress(null);
+    }
+  };
+
   const saveEditProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!firebaseUser || !isMe) return;
@@ -864,12 +919,49 @@ export function ProfilePage() {
                 {isMe && (
                   <button
                     type="button"
-                    onClick={openEditModal}
+                    onClick={() => coverInputRef.current?.click()}
                     aria-label="Change cover photo"
                     className="absolute top-3 right-3 inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-sm text-white text-xs font-semibold"
                   >
                     <Camera className="w-4 h-4" /> Cover
                   </button>
+                )}
+                {isMe && (
+                  <>
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        pickProfileImage('avatar', e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                    <input
+                      ref={coverInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        pickProfileImage('cover', e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                    {crop && (
+                      <ImageCropModal
+                        file={crop.file}
+                        shape={crop.kind === 'avatar' ? 'round' : 'rect'}
+                        aspect={crop.kind === 'avatar' ? 1 : 2.4}
+                        outputWidth={crop.kind === 'avatar' ? 800 : 1600}
+                        title={crop.kind === 'avatar' ? 'Adjust profile picture' : 'Adjust cover photo'}
+                        busy={cropBusy}
+                        progress={cropProgress}
+                        onCancel={() => setCrop(null)}
+                        onSave={saveCroppedImage}
+                      />
+                    )}
+                  </>
                 )}
               </div>
 
@@ -883,7 +975,7 @@ export function ProfilePage() {
                     {isMe && (
                       <button
                         type="button"
-                        onClick={openEditModal}
+                        onClick={() => avatarInputRef.current?.click()}
                         aria-label="Change profile picture"
                         className="absolute bottom-0 right-0 h-8 w-8 rounded-full bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-md ring-1 ring-black/10 flex items-center justify-center"
                       >
@@ -895,32 +987,34 @@ export function ProfilePage() {
                   <div className="order-5 w-full flex flex-wrap items-center justify-center gap-2">
                     {isMe ? (
                       <>
-                        <Link
-                          to="/creator-studio"
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors whitespace-nowrap"
-                        >
-                          <BarChart3 className="w-3.5 h-3.5" /> Creator Studio
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={openEditModal}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" /> Edit Profile
-                        </button>
-                        <Link
-                          to="/verification"
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5 text-brand" />
-                          {(liveVerifiedTarget ?? targetUser.isVerified) ? 'Verified' : 'Get Verified'}
-                        </Link>
-                        <Link
-                          to="/analytics/videos"
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800 whitespace-nowrap"
-                        >
-                          Video analytics
-                        </Link>
+                        <div className="w-full max-w-md grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={openEditModal}
+                            className="inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold transition-colors"
+                          >
+                            <Edit3 className="w-4 h-4" /> Edit Profile
+                          </button>
+                          <Link
+                            to="/creator-studio"
+                            className="inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#E9F1FF] dark:bg-neutral-800 text-brand dark:text-white text-sm font-semibold hover:bg-[#dbe8ff] dark:hover:bg-neutral-700 transition-colors"
+                          >
+                            <BarChart3 className="w-4 h-4" /> Creator Studio
+                          </Link>
+                          <Link
+                            to="/verification"
+                            className="inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 text-sm font-semibold hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+                          >
+                            <ShieldCheck className="w-4 h-4 text-brand" />
+                            {(liveVerifiedTarget ?? targetUser.isVerified) ? 'Verified' : 'Get Verified'}
+                          </Link>
+                          <Link
+                            to="/analytics/videos"
+                            className="inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 text-sm font-semibold hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+                          >
+                            <LineChart className="w-4 h-4 text-brand" /> Video analytics
+                          </Link>
+                        </div>
                         {totalPendingRequestsCount > 0 && (
                           <button
                             type="button"
@@ -1249,7 +1343,14 @@ export function ProfilePage() {
                             : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800'
                         }`}
                       >
-                        {t.label}
+                        <span className="inline-flex items-center gap-1.5">
+                          {(() => {
+                            const TabIcon =
+                              ({ posts: FileText, reels: Film, photos: ImageIcon, videos: VideoIcon, about: Info, friends: Users, saved: Bookmark, analytics: BarChart3 } as Record<string, React.ComponentType<{ className?: string }>>)[t.id] || FileText;
+                            return <TabIcon className="w-4 h-4" />;
+                          })()}
+                          {t.label}
+                        </span>
                       </button>
                     ))}
                   </div>

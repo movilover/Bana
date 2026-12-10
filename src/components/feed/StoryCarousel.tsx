@@ -39,6 +39,8 @@ import { useOnReconnect } from '@/src/lib/connectivity';
 import { ConfirmDialog } from '@/src/components/common/ConfirmDialog';
 import { getReactionMeta } from '@/src/components/feed/ReactionBar';
 import { StoryReactionBar } from '@/src/components/feed/StoryReactionBar';
+import { ReactionIcon } from '@/src/components/feed/ReactionIcons';
+import { StoryViewersSheet } from '@/src/components/feed/StoryViewersSheet';
 import { formatRelativeTime } from '@/src/lib/mediaUtils';
 import { logFirestoreError, OperationType } from '@/src/lib/firebaseErrors';
 import { getDocsWithIndexFallback, sortByCreatedAtDesc } from '@/src/lib/firestoreQuery';
@@ -121,6 +123,7 @@ export function StoryCarousel({
   const [useBackupMedia, setUseBackupMedia] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [showAll, setShowAll] = useState(false);
+  const [viewersOpen, setViewersOpen] = useState(false);
   const uploadTasks = useUploadTasks();
   const storyTask = [...uploadTasks].reverse().find((t) => t.kind === 'story') || null;
 
@@ -229,6 +232,9 @@ export function StoryCarousel({
   const activeStory = activeIndex !== null ? stories[activeIndex] || null : null;
   const activeGroup = activeStory ? groups.find((g) => g.authorId === activeStory.authorId) || null : null;
   const activeIdxInGroup = activeGroup && activeStory ? activeGroup.stories.findIndex((st) => st.id === activeStory.id) : 0;
+  useEffect(() => {
+    setViewersOpen(false);
+  }, [activeStory?.id]);
 
   useEffect(() => {
     setUseBackupMedia(false);
@@ -849,9 +855,23 @@ export function StoryCarousel({
                     <p className="text-sm mb-1 line-clamp-2">{activeStory.caption}</p>
                   )}
                   <p className="inline-flex items-center gap-2 text-sm text-white/90 font-semibold tabular-nums">
-                    <span className="inline-flex items-center gap-1">
-                      <Eye className="w-4 h-4" /> {activeStory.viewsCount || 0} Views
-                    </span>
+                    {firebaseUser?.uid === activeStory.authorId ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaused(true);
+                          setViewersOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1 hover:underline"
+                        aria-label="See who viewed your story"
+                      >
+                        <Eye className="w-4 h-4" /> {activeStory.viewsCount || 0} Views
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1">
+                        <Eye className="w-4 h-4" /> {activeStory.viewsCount || 0} Views
+                      </span>
+                    )}
                   </p>
                 </div>
                 {reactionCounts && Object.values(reactionCounts).some((n) => (n || 0) > 0) && (
@@ -865,14 +885,8 @@ export function StoryCarousel({
                       return (
                         <>
                           {entries.map(([t], i) => (
-                            <span
-                              key={t}
-                              style={{ zIndex: 10 - i }}
-                              className={`h-7 w-7 -ml-1.5 first:ml-0 rounded-full ring-2 ring-black/80 flex items-center justify-center text-[15px] leading-none ${
-                                t === 'like' ? 'bg-brand' : t === 'love' ? 'bg-[#F33E58]' : 'bg-neutral-800'
-                              }`}
-                            >
-                              {getReactionMeta(t).emoji}
+                            <span key={t} style={{ zIndex: 10 - i }} className="-ml-1.5 first:ml-0 rounded-full ring-2 ring-black/80 flex">
+                              <ReactionIcon type={t} size={26} />
                             </span>
                           ))}
                           {total > entries.length && (
@@ -913,6 +927,15 @@ export function StoryCarousel({
                 </button>
               </form>
             </div>
+            {viewersOpen && activeStory && (
+              <StoryViewersSheet
+                storyId={activeStory.id}
+                onClose={() => {
+                  setViewersOpen(false);
+                  setPaused(false);
+                }}
+              />
+            )}
           </div>
         </div>
       )}

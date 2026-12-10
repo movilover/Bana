@@ -16,8 +16,7 @@ import { db } from '@/src/firebase';
 import { useAuth } from '@/src/contexts/AuthContext';
 import type { BanaNotification } from '@/src/types/bana';
 import { AppShell } from '@/src/components/layout/AppShell';
-import { Avatar } from '@/src/components/common/Avatar';
-import { formatRelativeTime } from '@/src/lib/mediaUtils';
+import { groupNotifications, isNotificationLive, NotificationRow, NotificationSection } from '@/src/components/layout/notificationUi';
 import { logFirestoreError, OperationType } from '@/src/lib/firebaseErrors';
 import { sortByCreatedAtDesc, subscribeWithIndexFallback } from '@/src/lib/firestoreQuery';
 
@@ -86,7 +85,7 @@ export function NotificationsPage() {
     await batch.commit().catch(() => {});
   };
 
-  const filtered = items.filter((n) => {
+  const filtered = items.filter(isNotificationLive).filter((n) => {
     if (filter === 'unread') return !n.isRead;
     if (filter === 'social') {
       return [
@@ -102,6 +101,7 @@ export function NotificationsPage() {
         'mention',
         'message',
         'call',
+        'post',
       ].includes(n.type);
     }
     if (filter === 'business') return ['community', 'marketplace', 'monetization', 'ad'].includes(n.type);
@@ -134,7 +134,7 @@ export function NotificationsPage() {
           </div>
         </div>
 
-        <div className="inline-flex p-1 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+        <div className="inline-flex gap-1 flex-wrap">
           {(
             [
               { id: 'all', label: 'All' },
@@ -147,8 +147,8 @@ export function NotificationsPage() {
               key={t.id}
               type="button"
               onClick={() => setFilter(t.id)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium ${
-                filter === t.id ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-sm' : 'text-neutral-500'
+              className={`h-9 px-4 rounded-full text-[13px] font-semibold transition-colors ${
+                filter === t.id ? 'bg-brand/10 text-brand' : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-900'
               }`}
             >
               {t.label}
@@ -169,29 +169,32 @@ export function NotificationsPage() {
             <p className="text-xs text-neutral-500">New interactions, follower alerts, and studio updates appear here in real time.</p>
           </div>
         ) : (
-          <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 overflow-hidden bg-white dark:bg-neutral-900">
-            {filtered.map((n) => (
-              <Link
-                key={n.id}
-                to={n.linkUrl && n.linkUrl.startsWith('/') && !n.linkUrl.startsWith('//') ? n.linkUrl : '/discover'}
-                onClick={() => {
-                  if (!n.isRead) updateDoc(doc(db, 'notifications', n.id), { isRead: true }).catch(() => {});
-                }}
-                className={`flex items-start gap-3.5 p-4 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors ${
-                  !n.isRead ? 'bg-brand/5 dark:bg-blue-950/20' : ''
-                }`}
-              >
-                <Avatar src={n.actorAvatar} name={n.actorName || 'BANA'} size="md" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold truncate">{n.title}</p>
-                    <span className="text-[11px] text-neutral-400 shrink-0">{formatRelativeTime(n.createdAt)}</span>
-                  </div>
-                  <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">{n.body}</p>
-                </div>
-                {!n.isRead && <span className="h-2 w-2 rounded-full bg-brand mt-2 shrink-0" />}
-              </Link>
-            ))}
+          <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 pb-2 overflow-hidden">
+            {(() => {
+              const open = (n: (typeof items)[number]) => {
+                if (!n.isRead) updateDoc(doc(db, 'notifications', n.id), { isRead: true }).catch(() => {});
+                navigate(n.linkUrl && n.linkUrl.startsWith('/') && !n.linkUrl.startsWith('//') ? n.linkUrl : '/discover');
+              };
+              const { fresh, earlier } = groupNotifications(filtered);
+              return (
+                <>
+                  {fresh.length > 0 && (
+                    <NotificationSection title="New">
+                      {fresh.map((n) => (
+                        <NotificationRow key={n.id} n={n} onActivate={open} />
+                      ))}
+                    </NotificationSection>
+                  )}
+                  {earlier.length > 0 && (
+                    <NotificationSection title="Earlier">
+                      {earlier.map((n) => (
+                        <NotificationRow key={n.id} n={n} onActivate={open} />
+                      ))}
+                    </NotificationSection>
+                  )}
+                </>
+              );
+            })()}
           </div>
         )}
       </div>

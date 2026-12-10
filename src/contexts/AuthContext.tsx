@@ -513,7 +513,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
     const unsubNotif = onSnapshot(
       notifQuery,
-      (snap) => setUnreadNotifications(snap.size),
+      (snap) =>
+        // New-post alerts expire after 24 hours; an expired alert is no longer counted.
+        setUnreadNotifications(
+          snap.docs.filter((d) => {
+            const e: any = (d.data() as any).expiresAt;
+            const ms = e?.toMillis ? e.toMillis() : 0;
+            return !ms || ms > Date.now();
+          }).length
+        ),
       (err) => logFirestoreError(err, OperationType.LIST, 'notifications')
     );
 

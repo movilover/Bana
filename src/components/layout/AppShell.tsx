@@ -308,9 +308,9 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 aria-label="Open global search"
-                className="sm:hidden h-9 w-9 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
+                className="sm:hidden h-10 w-10 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
               >
-                <Search className="w-[18px] h-[18px]" />
+                <Search className="w-5 h-5" />
               </button>
 
               {platformSettings.enableMessaging !== false && (
@@ -323,9 +323,9 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                     }
                   }}
                   aria-label="Messenger"
-                  className="relative h-9 w-9 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
+                  className="relative h-10 w-10 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
                 >
-                  <MessageSquare className="w-[18px] h-[18px]" />
+                  <MessageSquare className="w-5 h-5" />
                   {unreadMessages > 0 && (
                     <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-brand text-white ring-2 ring-white dark:ring-neutral-950 text-[10px] font-bold leading-none flex items-center justify-center tabular-nums">
                       {unreadMessages > 99 ? '99+' : unreadMessages}
@@ -347,13 +347,13 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                   }}
                   aria-label="Notifications"
                   aria-expanded={notifOpen}
-                  className={`relative h-9 w-9 rounded-full flex items-center justify-center transition-colors ${
+                  className={`relative h-10 w-10 rounded-full flex items-center justify-center transition-colors ${
                     notifOpen
                       ? 'bg-brand/15 text-brand'
                       : 'bg-[#F3F6FA] dark:bg-neutral-900 hover:bg-neutral-200/80 dark:hover:bg-neutral-800'
                   }`}
                 >
-                  <Bell className="w-[18px] h-[18px]" />
+                  <Bell className="w-5 h-5" />
                   {unreadNotifications > 0 && (
                     <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-600 text-white ring-2 ring-white dark:ring-neutral-950 text-[10px] font-bold leading-none flex items-center justify-center tabular-nums">
                       {unreadNotifications > 99 ? '99+' : unreadNotifications}
@@ -492,42 +492,42 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
       </div>
 
       {/* Mobile Bottom Navigation (<= 15% sticky height cap) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 pb-safe bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md border-t border-neutral-200 dark:border-neutral-800 grid grid-cols-5 items-center px-1">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 pb-safe bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md border-t border-neutral-200/80 dark:border-neutral-800 shadow-[0_-4px_16px_rgba(0,0,0,0.04)] grid grid-cols-5 items-center px-1">
           <NavLink
             to="/discover"
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 h-12 ${
-                isActive ? 'text-brand dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'
+              `flex flex-col items-center justify-center gap-0.5 h-14 transition-colors ${
+                isActive ? 'text-brand dark:text-blue-400 [&_svg]:stroke-[2.4] [&_svg]:scale-110' : 'text-neutral-500 dark:text-neutral-400 [&_svg]:stroke-[1.8]'
               }`
             }
           >
-            <Home className="w-5 h-5" />
-            <span className="text-[10px] font-medium">Home</span>
+            <Home className="w-[22px] h-[22px] transition-transform" />
+            <span className="text-[11px] font-semibold">Home</span>
           </NavLink>
 
         {platformSettings.enableReels !== false ? (
           <NavLink
             to="/reels"
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 h-12 ${
-                isActive ? 'text-brand dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'
+              `flex flex-col items-center justify-center gap-0.5 h-14 transition-colors ${
+                isActive ? 'text-brand dark:text-blue-400 [&_svg]:stroke-[2.4] [&_svg]:scale-110' : 'text-neutral-500 dark:text-neutral-400 [&_svg]:stroke-[1.8]'
               }`
             }
           >
-            <Film className="w-5 h-5" />
-            <span className="text-[10px] font-medium">Reels</span>
+            <Film className="w-[22px] h-[22px] transition-transform" />
+            <span className="text-[11px] font-semibold">Reels</span>
           </NavLink>
         ) : (
           <NavLink
             to="/saved"
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 h-12 ${
-                isActive ? 'text-brand dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'
+              `flex flex-col items-center justify-center gap-0.5 h-14 transition-colors ${
+                isActive ? 'text-brand dark:text-blue-400 [&_svg]:stroke-[2.4] [&_svg]:scale-110' : 'text-neutral-500 dark:text-neutral-400 [&_svg]:stroke-[1.8]'
               }`
             }
           >
-            <Bookmark className="w-5 h-5" />
-            <span className="text-[10px] font-medium">Saved</span>
+            <Bookmark className="w-[22px] h-[22px] transition-transform" />
+            <span className="text-[11px] font-semibold">Saved</span>
           </NavLink>
         )}
 
@@ -563,25 +563,25 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
           <NavLink
             to="/communities"
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 h-12 ${
-                isActive ? 'text-brand dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'
+              `flex flex-col items-center justify-center gap-0.5 h-14 transition-colors ${
+                isActive ? 'text-brand dark:text-blue-400 [&_svg]:stroke-[2.4] [&_svg]:scale-110' : 'text-neutral-500 dark:text-neutral-400 [&_svg]:stroke-[1.8]'
               }`
             }
           >
-            <Users className="w-5 h-5" />
-            <span className="text-[10px] font-medium">Groups</span>
+            <Users className="w-[22px] h-[22px] transition-transform" />
+            <span className="text-[11px] font-semibold">Groups</span>
           </NavLink>
         ) : (
           <NavLink
             to="/notifications"
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 h-12 ${
-                isActive ? 'text-brand dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'
+              `flex flex-col items-center justify-center gap-0.5 h-14 transition-colors ${
+                isActive ? 'text-brand dark:text-blue-400 [&_svg]:stroke-[2.4] [&_svg]:scale-110' : 'text-neutral-500 dark:text-neutral-400 [&_svg]:stroke-[1.8]'
               }`
             }
           >
-            <Bell className="w-5 h-5" />
-            <span className="text-[10px] font-medium">Alerts</span>
+            <Bell className="w-[22px] h-[22px] transition-transform" />
+            <span className="text-[11px] font-semibold">Alerts</span>
           </NavLink>
         )}
 
@@ -589,25 +589,25 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
           <NavLink
             to="/market"
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 h-12 ${
-                isActive ? 'text-brand dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'
+              `flex flex-col items-center justify-center gap-0.5 h-14 transition-colors ${
+                isActive ? 'text-brand dark:text-blue-400 [&_svg]:stroke-[2.4] [&_svg]:scale-110' : 'text-neutral-500 dark:text-neutral-400 [&_svg]:stroke-[1.8]'
               }`
             }
           >
-            <ShoppingBag className="w-5 h-5" />
-            <span className="text-[10px] font-medium">Marketplace</span>
+            <ShoppingBag className="w-[22px] h-[22px] transition-transform" />
+            <span className="text-[11px] font-semibold">Marketplace</span>
           </NavLink>
         ) : (
           <NavLink
             to={profile ? `/profile/${profile.username}` : '/login'}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 h-12 ${
-                isActive ? 'text-brand dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'
+              `flex flex-col items-center justify-center gap-0.5 h-14 transition-colors ${
+                isActive ? 'text-brand dark:text-blue-400 [&_svg]:stroke-[2.4] [&_svg]:scale-110' : 'text-neutral-500 dark:text-neutral-400 [&_svg]:stroke-[1.8]'
               }`
             }
           >
-            <User className="w-5 h-5" />
-            <span className="text-[10px] font-medium">Profile</span>
+            <User className="w-[22px] h-[22px] transition-transform" />
+            <span className="text-[11px] font-semibold">Profile</span>
           </NavLink>
         )}
       </nav>

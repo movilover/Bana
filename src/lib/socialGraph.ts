@@ -56,6 +56,8 @@ export async function createSocialNotification(params: {
   body: string;
   linkUrl: string;
   dedupeKey: string;
+  /** Optional: hide the notification after this time. */
+  expiresAt?: Date;
 }): Promise<void> {
   if (!params.recipientId || params.recipientId === params.actor.uid) return;
   await addDoc(collection(db, 'notifications'), {
@@ -68,9 +70,45 @@ export async function createSocialNotification(params: {
     body: params.body,
     linkUrl: params.linkUrl,
     dedupeKey: params.dedupeKey,
+    ...(params.expiresAt ? { expiresAt: params.expiresAt } : {}),
     isRead: false,
     createdAt: serverTimestamp(),
   }).catch(() => {});
+}
+
+/**
+ * Tells (up to 40 of) the author's followers about a new post. The alert expires after 24 hours.
+ * Best effort: if the database rules do not allow it, the post is still published and nothing else changes.
+ */
+export async function notifyFollowersOfPost(params: {
+  actor: { uid: string; displayName: string; avatarUrl?: string; username?: string };
+  postId: string;
+  text: string;
+  kind: 'text' | 'image' | 'video' | 'poll' | 'voice';
+}): Promise<void> {
+  try {
+    const snap = await getDocs(query(collection(db, 'userFollows'), where('followingId', '==', params.actor.uid), limit(40)));
+    const what =
+      params.kind === 'image' ? 'shared a photo' : params.kind === 'video' ? 'shared a video' : params.kind === 'poll' ? 'started a poll' : params.kind === 'voice' ? 'shared a voice post' : 'posted';
+    const snippet = params.text.trim().replace(/\s+/g, ' ').slice(0, 60);
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await Promise.all(
+      snap.docs.map((d) =>
+        createSocialNotification({
+          recipientId: String((d.data() as { followerId?: string }).followerId || ''),
+          actor: params.actor,
+          type: 'post',
+          title: 'New post',
+          body: `${params.actor.displayName} ${what}${snippet ? `: "${snippet}"` : '.'}`,
+          linkUrl: `/profile/${params.actor.username || ''}`,
+          dedupeKey: `post_${params.postId}_${params.actor.uid}`,
+          expiresAt,
+        })
+      )
+    );
+  } catch {
+    /* never block publishing */
+  }
 }
 
 export async function checkPairBlocked(uidA: string, uidB: string): Promise<{ blockedByMe: boolean; amIBlocked: boolean }> {

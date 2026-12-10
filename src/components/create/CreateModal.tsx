@@ -36,6 +36,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/src/firebase';
 import { getDocsWithIndexFallback, sortByCreatedAtDesc } from '@/src/lib/firestoreQuery';
+import { notifyFollowersOfPost } from '@/src/lib/socialGraph';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useToast } from '@/src/contexts/ToastContext';
 import {
@@ -641,6 +642,14 @@ export function CreateModal({
         }
         toast.success(asDraft ? 'Post saved to drafts.' : 'Post published.');
         if (!asDraft) rememberPublishedHashtags(hashtags, firebaseUser.uid);
+        if (!asDraft && (visibility === 'public' || visibility === 'followers') && !communityId) {
+          void notifyFollowersOfPost({
+            actor: { uid: firebaseUser.uid, displayName: profile.displayName, avatarUrl: profile.avatarUrl, username: profile.username },
+            postId: postRef.id,
+            text: content,
+            kind: mode === 'image' ? 'image' : mode === 'video' ? 'video' : mode === 'poll' ? 'poll' : mode === 'voice' ? 'voice' : 'text',
+          });
+        }
       }
 
       // Confirmed publish: the popup + "back to Home" run for real publishes only (not drafts).

@@ -36,3 +36,11 @@ Update 6: Create Post (Design 1), profile cover/work info
 - CreateModal: borderless "What's on your mind?" input, audience pill, Photo / Video / Poll / Voice tiles (tap again to go back to a plain post), "Add to your post" bar (emoji, feeling/activity, check-in). Posting, drafts, uploads, polls, voice and progress code unchanged. The Post/Photos/Video tab switcher is kept (screen-reader only).
 - ProfilePage: "Cover" button on your own profile (opens the existing edit dialog), optional "Works at" field (saved only when changed).
 - types/bana.ts: optional BanaUser.workplace.
+
+Update 7: stories, profile, posts, notifications, home icons
+- ReactionIcons.tsx: Facebook-style SVG reaction faces used in the story reaction bar, hold animation and chips. StoryViewersSheet.tsx: owner sees who viewed / reacted.
+- ImageCropModal.tsx + ProfilePage: camera / Cover button opens the gallery directly, then crop (drag, zoom, pinch) and upload; no separate page.
+- ProfilePage: Edit Profile / Creator Studio / Get Verified / Video analytics as a tidy grid; icons on tabs.
+- PostCard: equal-width React / Comment / Share, Save as icon, Boost on its own row, time + audience icon in header.
+- Notifications: shared notificationUi.tsx (colored type badges, New/Earlier, All/Unread), popup + page; new 'post' alerts to followers (socialGraph.notifyFollowersOfPost) expire after 24 h (expiresAt, hidden in lists and badge).
+- AppShell: larger header icon buttons, refined bottom nav. AuthContext: only the unread counter ignores expired alerts.
