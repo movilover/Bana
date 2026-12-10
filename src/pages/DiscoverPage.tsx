@@ -1,3 +1,5 @@
+import { LiveSetup } from '@/src/components/live/LiveSetup';
+import { Radio } from 'lucide-react';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useFeedHides } from '@/src/lib/feedHides';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -72,6 +74,7 @@ import { clampFeedAdInterval, fetchAdvertisingSettings, fetchEligibleAdsForPlace
 type SortTab = 'recommended' | 'following' | 'latest' | 'popular';
 
 export function DiscoverPage() {
+  const [liveOpen, setLiveOpen] = useState(false);
   const { firebaseUser, loading: authLoading, profile, adminRole, settings, platformSettings, blockedUids, updateLocalSettings, openAuthModal } = useAuth();
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -452,16 +455,16 @@ export function DiscoverPage() {
 
   return (
     <AppShell>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="bana-home max-w-6xl mx-auto px-0 sm:px-6 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Main Smart Discovery Column */}
-        <div className="lg:col-span-8 space-y-5">
+        <div className="bana-feed min-w-0 lg:col-span-8 space-y-2 sm:space-y-4">
           {/* Stories: one card per person, all of their active stories play in order */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4">
+          <section className="bana-block bg-white px-4 py-3 sm:rounded-xl">
             <StoryCarousel onAddStory={() => openComposer('story')} />
           </section>
 
           {/* Composer: avatar, "What's on your mind?" and Photo / Video side by side */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-3.5">
+          <section className="bana-block bg-white px-4 py-3 sm:rounded-xl">
             <div className="flex items-center gap-2.5">
               <Avatar src={profile?.avatarUrl} name={profile?.displayName || 'Guest'} size="md" />
               <button
@@ -472,12 +475,15 @@ export function DiscoverPage() {
                 {profile ? "What's on your mind?" : 'Sign in to post to BANA...'}
               </button>
             </div>
-            <div className="mt-2.5 pt-2 border-t border-neutral-100 dark:border-neutral-800 grid grid-cols-2">
+            <div className="mt-2.5 pt-2 border-t border-neutral-100 dark:border-neutral-800 grid grid-cols-3">
               <button type="button" onClick={() => openComposer('image')} className="h-9 rounded-lg inline-flex items-center justify-center gap-2 text-xs font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800">
                 <ImageIcon className="w-4 h-4 text-brand" /> Photo
               </button>
               <button type="button" onClick={() => openComposer('video')} className="h-9 rounded-lg inline-flex items-center justify-center gap-2 text-xs font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800">
                 <Video className="w-4 h-4 text-brand" /> Video
+              </button>
+              <button type="button" onClick={() => (profile ? setLiveOpen(true) : openAuthModal('Sign in to go live.'))} className="h-9 rounded-lg inline-flex items-center justify-center gap-2 text-xs font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800">
+                <Radio className="w-4 h-4 text-red-600" /> Live
               </button>
             </div>
           </section>
@@ -783,6 +789,8 @@ export function DiscoverPage() {
           )}
         </aside>
       </div>
+
+      {liveOpen && <LiveSetup onClose={() => setLiveOpen(false)} />}
 
       <CreateModal
         isOpen={composerOpen}

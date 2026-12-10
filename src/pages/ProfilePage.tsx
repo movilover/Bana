@@ -1559,24 +1559,16 @@ export function ProfilePage() {
                                       <Send className="w-3 h-3" /> Publish
                                     </button>
                                   )}
-                                  {r.status !== 'removed' && (
-                                    <button
-                                      type="button"
-                                      onClick={() => openEditReelModal(r)}
-                                      aria-label="Edit video details"
-                                      className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300"
-                                    >
-                                      <Pencil className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={() => setDeleteReelTarget(r)}
-                                    aria-label="Delete video"
-                                    className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
+                                  <details className="ml-auto text-right">
+                                    <summary aria-label="More options" className="list-none cursor-pointer px-2 py-1 text-base leading-none">⋮</summary>
+                                    <div className="mt-1 min-w-[110px] rounded-xl border border-neutral-200 dark:border-neutral-800 p-1">
+                                      {r.status !== 'removed' && (
+                                        <button type="button" onClick={() => openEditReelModal(r)} className="block w-full min-h-[36px] px-3 text-left font-semibold rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800">Edit</button>
+                                      )}
+                                      <button type="button" onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}${import.meta.env.BASE_URL}reels?reel=${r.id}`)} className="block w-full min-h-[36px] px-3 text-left font-semibold rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800">Copy link</button>
+                                      <button type="button" onClick={() => setDeleteReelTarget(r)} className="block w-full min-h-[36px] px-3 text-left font-semibold rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-rose-600">Delete</button>
+                                    </div>
+                                  </details>
                                 </div>
                               </div>
                             )}

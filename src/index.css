@@ -229,3 +229,15 @@
 @media (prefers-reduced-motion: reduce) {
   .bana-call-ring, .bana-call-avatar { animation: none !important; }
 }
+
+/* Home: edge-to-edge feed */
+.bana-home { background: #F3F6FA; }
+.dark .bana-home { background: #101827; }
+.dark .bana-feed article, .dark .bana-block { background: #172235; border-color: #2B3A50; }
+@media (max-width: 639px) {
+  .bana-feed article { border-radius: 0; border-width: 1px 0; border-color: #E5EAF0; box-shadow: none; }
+  .dark .bana-feed article { border-color: #2B3A50; }
+}
+
+/* BANA dark palette */
+.dark { --color-neutral-950: #101827; --color-neutral-900: #172235; --color-neutral-800: #2B3A50; --color-brand: #3285FF; }

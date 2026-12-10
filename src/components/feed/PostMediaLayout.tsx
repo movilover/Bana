@@ -87,5 +87,5 @@ export function PostMediaLayout({
     );
   if (shown.length >= 4)
     return <div className="grid grid-cols-2 grid-rows-2 gap-1 aspect-square">{shown.map((s, i) => tile(s, i, ''))}</div>;
-  return <ResilientImage src={images[0]} alt={alt} className="w-full max-h-[540px] object-cover" />;
+  return <ResilientImage src={images[0]} alt={alt} className="w-full h-auto" />;
 }

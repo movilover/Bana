@@ -1105,7 +1105,7 @@ export function PostCard({
                   setVideoFailed(false);
                 }}
                 onPlaying={() => setVideoLoading(false)}
-                className="w-full max-h-[520px] object-contain bg-black"
+                className="w-full h-auto max-h-[85dvh] object-contain bg-black"
               />
               {videoLoading && !videoFailed && (
                 <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center" aria-label="Loading video" role="status">
