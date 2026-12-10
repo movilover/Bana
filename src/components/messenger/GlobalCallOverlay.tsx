@@ -121,6 +121,7 @@ function CallButton({
   size = 'md',
   ariaLabel,
   title,
+  disabled,
 }: {
   label: string;
   onClick: () => void;
@@ -130,6 +131,7 @@ function CallButton({
   size?: 'md' | 'lg';
   ariaLabel?: string;
   title?: string;
+  disabled?: boolean;
 }) {
   const dim = size === 'lg' ? 'h-[68px] w-[68px]' : 'h-14 w-14';
   const color =
@@ -145,9 +147,10 @@ function CallButton({
       <button
         type="button"
         onClick={onClick}
+        disabled={disabled}
         aria-label={ariaLabel || label}
         title={title || label}
-        className={`${dim} rounded-full flex items-center justify-center transition-colors active:scale-95 ${color}`}
+        className={`${dim} rounded-full flex items-center justify-center transition-colors active:scale-95 disabled:opacity-40 ${color}`}
       >
         {children}
       </button>
@@ -356,26 +359,40 @@ export function GlobalCallOverlay() {
     : 'Default speaker';
 
   const controls = (activeCall || activeGroupCall) && (
-    <div className="flex flex-wrap items-start justify-center gap-x-6 gap-y-4 px-4 py-4">
+    <div className="grid grid-cols-4 justify-items-center items-start gap-y-3 w-full max-w-sm mx-auto py-4">
+      {activeCall?.callType === 'audio' && !activeGroupCall && (
+        <CallButton label="Video" disabled onClick={() => {}} title="Switching to video during a call is not supported yet">
+          <VideoOff className="w-5 h-5" />
+        </CallButton>
+      )}
+
       {(activeCall?.callType === 'video' || activeGroupCall?.callType === 'video') && (
-        <>
+        
           <CallButton label="Video" active={camOff} onClick={toggleCam} ariaLabel={camOff ? 'Turn camera on' : 'Turn camera off'}>
             {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
           </CallButton>
-          <CallButton label="Flip" onClick={flipCamera} ariaLabel="Switch front or rear camera">
-            <SwitchCamera className="w-5 h-5" />
-          </CallButton>
-        </>
       )}
 
       <CallButton label={micMuted ? 'Unmute' : 'Mute'} active={micMuted} onClick={toggleMic} ariaLabel={micMuted ? 'Unmute microphone' : 'Mute microphone'}>
         {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
       </CallButton>
 
-      {audioOutputs.length > 1 && (
-        <CallButton label="Speaker" onClick={cycleSpeaker} ariaLabel="Change audio output speaker" title={speakerLabel}>
+      {(
+        <CallButton label="Speaker" disabled={audioOutputs.length < 2} onClick={cycleSpeaker} ariaLabel="Change audio output speaker" title={speakerLabel}>
           <Volume2 className="w-5 h-5" />
         </CallButton>
+      )}
+
+      {activeCall && !activeGroupCall && (
+        <CallButton label="End Call" tone="danger" onClick={endActiveCall} ariaLabel="End call">
+          <PhoneOff className="w-5 h-5" />
+        </CallButton>
+      )}
+
+      {(activeCall?.callType === 'video' || activeGroupCall?.callType === 'video') && (
+          <CallButton label="Flip" onClick={flipCamera} ariaLabel="Switch front or rear camera">
+            <SwitchCamera className="w-5 h-5" />
+          </CallButton>
       )}
 
       {canShareScreen() && (
@@ -701,7 +718,7 @@ export function GlobalCallOverlay() {
                     </CallButton>
                   )}
                 </div>
-              ) : (
+              ) : !activeCall && (
                 <CallButton
                   label={activeCall ? 'End Call' : 'Close'}
                   tone="danger"

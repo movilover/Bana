@@ -176,6 +176,10 @@ export function MessengerPage() {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadPct, setUploadPct] = useState(0);
+  const [pendingMedia, setPendingMedia] = useState<{ file: File; url: string; convId: string } | null>(null);
+  useEffect(() => () => { if (pendingMedia) URL.revokeObjectURL(pendingMedia.url); }, [pendingMedia]);
+  const [failedUpload, setFailedUpload] = useState<{ file: File; kind: 'image' | 'file'; convId: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pairBlockStatus, setPairBlockStatus] = useState<'allowed' | 'blocked' | 'denied'>('allowed');
   const [pairBlockReason, setPairBlockReason] = useState<string | null>(null);
@@ -925,7 +929,10 @@ export function MessengerPage() {
       setErrorMsg('Executable or script files are blocked in BANA Messenger.');
       return;
     }
+    if (uploading) return;
     setUploading(true);
+    setUploadPct(0);
+    setFailedUpload(null);
     setErrorMsg(null);
     try {
       const processed = kind === 'image' && file.type.startsWith('image/') ? await compressImageFile(file) : file;
@@ -938,7 +945,8 @@ export function MessengerPage() {
         : 'file';
       const url = await uploadMediaWithProgress(
         `messages/${activeConv.id}/${firebaseUser.uid}/${Date.now()}_${processed.name}`,
-        processed
+        processed,
+        setUploadPct
       );
       await sendMessage({
         type: msgType,
@@ -948,6 +956,7 @@ export function MessengerPage() {
       });
     } catch (err: any) {
       setErrorMsg(err?.message || 'Upload failed.');
+      setFailedUpload({ file, kind, convId: activeConv.id });
     } finally {
       setUploading(false);
     }
@@ -1881,7 +1890,7 @@ export function MessengerPage() {
                         <div
                           {...(m.isDeleted ? {} : bindMessagePress(m))}
                           style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none', touchAction: 'pan-y' } as React.CSSProperties}
-                          className={`px-3.5 py-2.5 text-sm space-y-1.5 ${getBubbleClasses(mine, m.isDeleted)}`}
+                          className={`text-sm space-y-1.5 min-w-0 ${!m.isDeleted && (m.type === 'image' || m.type === 'video') ? 'p-0 overflow-hidden rounded-2xl' : `px-3.5 py-2.5 ${getBubbleClasses(mine, m.isDeleted)}`}`}
                         >
                           {m.isDeleted ? (
                             <p className="text-xs">Message deleted</p>
@@ -1892,11 +1901,11 @@ export function MessengerPage() {
                                   src={m.mediaUrl}
                                   alt={m.fileName || 'Attachment'}
                                   referrerPolicy="no-referrer"
-                                  className="rounded-xl max-h-72 object-cover"
+                                  className="block max-w-full h-auto max-h-80 rounded-2xl"
                                 />
                               )}
                               {m.type === 'video' && m.mediaUrl && (
-                                <video src={m.mediaUrl} controls className="rounded-xl max-h-72" />
+                                <video src={m.mediaUrl} controls playsInline preload="metadata" className="block max-w-full max-h-80 rounded-2xl bg-black" />
                               )}
                               {m.type === 'voice' && m.mediaUrl && (
                                 <VoicePlayer
@@ -2209,6 +2218,44 @@ export function MessengerPage() {
                   />
                 )}
 
+                {pendingMedia && pendingMedia.convId === activeConv.id && (
+                  <div className="px-3 py-2 flex items-end gap-3">
+                    {pendingMedia.file.type.startsWith('video/') ? (
+                      <video src={pendingMedia.url} controls playsInline className="max-h-48 min-w-0 max-w-[60%] rounded-2xl bg-black" />
+                    ) : (
+                      <img src={pendingMedia.url} alt="Selected photo" className="max-h-48 min-w-0 max-w-[60%] rounded-2xl" />
+                    )}
+                    <div className="ml-auto flex gap-2 text-xs font-semibold">
+                      <button type="button" onClick={() => setPendingMedia(null)} className="h-9 px-3 rounded-full">Cancel</button>
+                      <button
+                        type="button"
+                        disabled={uploading}
+                        onClick={() => {
+                          const { file } = pendingMedia;
+                          setPendingMedia(null);
+                          void handleFileUpload(file, 'image');
+                        }}
+                        className="h-9 px-4 rounded-full bg-brand text-white disabled:opacity-50"
+                      >
+                        Send
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {uploading && (
+                  <div role="status" className="px-3 py-1.5 flex items-center gap-2 text-[11px] text-neutral-500">
+                    <div className="h-1 flex-1 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
+                      <div className="h-full bg-brand transition-all" style={{ width: `${uploadPct}%` }} />
+                    </div>
+                    <span className="tabular-nums">Sending {Math.round(uploadPct)}%</span>
+                  </div>
+                )}
+                {!uploading && failedUpload && failedUpload.convId === activeConv.id && (
+                  <div className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-rose-600">
+                    <span className="truncate">Not sent: {failedUpload.file.name}</span>
+                    <button type="button" onClick={() => void handleFileUpload(failedUpload.file, failedUpload.kind)} className="font-semibold underline shrink-0">Retry</button>
+                  </div>
+                )}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -2224,7 +2271,8 @@ export function MessengerPage() {
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
-                      if (f) handleFileUpload(f, 'image');
+                      e.target.value = '';
+                      if (f && activeConv) setPendingMedia({ file: f, url: URL.createObjectURL(f), convId: activeConv.id });
                     }}
                   />
                   <input
@@ -2234,6 +2282,7 @@ export function MessengerPage() {
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
+                      e.target.value = '';
                       if (f) handleFileUpload(f, 'file');
                     }}
                   />

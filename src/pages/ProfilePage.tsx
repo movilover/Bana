@@ -1490,7 +1490,7 @@ export function ProfilePage() {
                       </div>
                     )}
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-3 gap-0.5">
                       {displayedReels.length === 0 ? (
                         <p className="col-span-full text-xs text-neutral-500 py-8 text-center">
                           {isMe && reelFilter === 'draft' ? 'No draft Reels saved.' : 'No Reels uploaded yet.'}
@@ -1499,7 +1499,7 @@ export function ProfilePage() {
                         displayedReels.map((r) => (
                           <div
                             key={r.id}
-                            className="rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex flex-col"
+                            className="relative min-w-0"
                           >
                             <button
                               type="button"
@@ -1533,20 +1533,20 @@ export function ProfilePage() {
                                 ) : null}
                               </div>
                               <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/85 via-black/40 to-transparent text-white text-left space-y-0.5">
-                                {r.title && <p className="text-xs font-semibold truncate">{r.title}</p>}
+                                
                                 <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-white/90">
                                   <span className="inline-flex items-center gap-1">
                                     <Eye className="w-3 h-3" /> {formatCompactNumber(r.viewsCount)}
                                   </span>
-                                  <span className="inline-flex items-center gap-1">
-                                    <Heart className="w-3 h-3" /> {formatCompactNumber(r.likesCount)}
-                                  </span>
+                                  
                                 </div>
                               </div>
                             </button>
 
                             {isMe && (
-                              <div className="p-2 flex items-center justify-between gap-1 text-[11px] border-t border-neutral-100 dark:border-neutral-800">
+                              <details className="absolute top-1 right-1 z-10 text-[11px]">
+                                <summary aria-label="Manage reel" className="list-none cursor-pointer ml-auto w-7 h-7 rounded-full bg-black/55 text-white flex items-center justify-center">⋮</summary>
+                                <div className="mt-1 w-28 rounded-xl bg-white dark:bg-neutral-900 shadow-xl p-1 space-y-1">
                                 <span className="text-neutral-500 capitalize truncate">{r.visibility}</span>
                                 <div className="flex items-center gap-1 shrink-0">
                                   {r.status === 'draft' && (
@@ -1559,18 +1559,16 @@ export function ProfilePage() {
                                       <Send className="w-3 h-3" /> Publish
                                     </button>
                                   )}
-                                  <details className="ml-auto text-right">
-                                    <summary aria-label="More options" className="list-none cursor-pointer px-2 py-1 text-base leading-none">⋮</summary>
-                                    <div className="mt-1 min-w-[110px] rounded-xl border border-neutral-200 dark:border-neutral-800 p-1">
+                                  <div className="text-left">
                                       {r.status !== 'removed' && (
                                         <button type="button" onClick={() => openEditReelModal(r)} className="block w-full min-h-[36px] px-3 text-left font-semibold rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800">Edit</button>
                                       )}
                                       <button type="button" onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}${import.meta.env.BASE_URL}reels?reel=${r.id}`)} className="block w-full min-h-[36px] px-3 text-left font-semibold rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800">Copy link</button>
                                       <button type="button" onClick={() => setDeleteReelTarget(r)} className="block w-full min-h-[36px] px-3 text-left font-semibold rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-rose-600">Delete</button>
                                     </div>
-                                  </details>
                                 </div>
                               </div>
+                              </details>
                             )}
                           </div>
                         ))
