@@ -1319,10 +1319,10 @@ export function ProfilePage() {
                   <div className="inline-flex gap-1 p-1 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm overflow-x-auto no-scrollbar max-w-full">
                     {(
                       [
-                        { id: 'posts', label: `Posts (${orderedPosts.length})` },
-                        { id: 'reels', label: `Reels (${reels.length})` },
-                        { id: 'photos', label: `Photos (${photoPosts.length})` },
-                        { id: 'videos', label: `Videos (${videoPosts.length})` },
+                        { id: 'posts', label: 'Posts' },
+                        { id: 'reels', label: 'Reels' },
+                        { id: 'photos', label: 'Photos' },
+                        { id: 'videos', label: 'Videos' },
                         { id: 'about', label: 'About' },
                         { id: 'friends', label: `Friends (${friendsList.length})` },
                         ...(isMe

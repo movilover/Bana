@@ -7,10 +7,10 @@ import {
   BarChart3,
   Settings,
   LogOut,
-  Sun,
   Moon,
   Monitor,
   ShieldCheck,
+  ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useTheme } from '@/src/contexts/ThemeContext';
@@ -25,11 +25,9 @@ const ADMIN_URL: string = (import.meta.env.VITE_ADMIN_URL || '').trim();
 export function ProfileDropdown({
   isOpen,
   onClose,
-  align = 'right',
 }: {
   isOpen: boolean;
   onClose: () => void;
-  align?: 'left' | 'right';
 }) {
   const { profile, adminRole, updateLocalSettings, logout } = useAuth();
   const { themeMode, setThemeMode } = useTheme();
@@ -37,6 +35,9 @@ export function ProfileDropdown({
   const navigate = useNavigate();
 
   if (!isOpen || !profile) return null;
+
+  const isDark =
+    themeMode === 'dark' || (themeMode === 'system' && document.documentElement.classList.contains('dark'));
 
   const handleThemeChange = async (mode: ThemeMode) => {
     setThemeMode(mode);
@@ -55,7 +56,7 @@ export function ProfileDropdown({
     <div
       role="menu"
       aria-label="Account menu"
-      className={`animate-dropdown-in absolute ${align === 'left' ? 'left-0' : 'right-0'} top-12 w-64 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-2xl z-40 overflow-hidden`}
+      className="animate-dropdown-in absolute right-0 top-12 w-72 max-h-[75dvh] overflow-y-auto rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-2xl z-40"
     >
       {/* Profile header summary */}
       <Link
@@ -75,94 +76,59 @@ export function ProfileDropdown({
         </div>
       </Link>
 
-      {/* Navigation links */}
-      <div className="p-1.5 space-y-0.5 text-xs font-medium">
-        <Link
-          to={`/profile/${profile.username}`}
-          onClick={onClose}
-          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-900"
-        >
-          <User className="w-4 h-4 text-neutral-500" />
+      <div>
+        <Link to={`/profile/${profile.username}`} onClick={onClose} className="flex items-center gap-3.5 px-4 h-12 border-b border-neutral-100 dark:border-neutral-800 text-[13px] font-semibold text-[#0b1b4d] dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-900 active:bg-neutral-100">
+          <User className="w-5 h-5" />
           My Profile
+          <ChevronRight className="w-4 h-4 ml-auto opacity-60" />
         </Link>
-        <Link
-          to="/videos"
-          onClick={onClose}
-          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-900 text-sm font-medium"
-        >
-          <PlayCircle className="w-4 h-4 text-neutral-500" />
-          Videos
-        </Link>
-        <Link
-          to="/saved"
-          onClick={onClose}
-          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-900"
-        >
-          <Bookmark className="w-4 h-4 text-neutral-500" />
-          Saved Posts & Videos
-        </Link>
-        <Link
-          to="/creator-studio"
-          onClick={onClose}
-          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-900"
-        >
-          <BarChart3 className="w-4 h-4 text-neutral-500" />
-          Creator Studio
-        </Link>
-        <Link
-          to="/settings"
-          onClick={onClose}
-          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-900"
-        >
-          <Settings className="w-4 h-4 text-neutral-500" />
+        <Link to="/settings" onClick={onClose} className="flex items-center gap-3.5 px-4 h-12 border-b border-neutral-100 dark:border-neutral-800 text-[13px] font-semibold text-[#0b1b4d] dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-900 active:bg-neutral-100">
+          <Settings className="w-5 h-5" />
           Settings & Privacy
+          <ChevronRight className="w-4 h-4 ml-auto opacity-60" />
+        </Link>
+        <Link to="/saved" onClick={onClose} className="flex items-center gap-3.5 px-4 h-12 border-b border-neutral-100 dark:border-neutral-800 text-[13px] font-semibold text-[#0b1b4d] dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-900 active:bg-neutral-100">
+          <Bookmark className="w-5 h-5" />
+          Saved Posts & Videos
+          <ChevronRight className="w-4 h-4 ml-auto opacity-60" />
+        </Link>
+        <Link to="/videos" onClick={onClose} className="flex items-center gap-3.5 px-4 h-12 border-b border-neutral-100 dark:border-neutral-800 text-[13px] font-semibold text-[#0b1b4d] dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-900 active:bg-neutral-100">
+          <PlayCircle className="w-5 h-5" />
+          Videos
+          <ChevronRight className="w-4 h-4 ml-auto opacity-60" />
+        </Link>
+        <Link to="/creator-studio" onClick={onClose} className="flex items-center gap-3.5 px-4 h-12 border-b border-neutral-100 dark:border-neutral-800 text-[13px] font-semibold text-[#0b1b4d] dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-900 active:bg-neutral-100">
+          <BarChart3 className="w-5 h-5" />
+          Creator Studio
+          <ChevronRight className="w-4 h-4 ml-auto opacity-60" />
         </Link>
         {adminRole && ADMIN_URL && (
-          <a
-            href={ADMIN_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onClose}
-            className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-brand dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30"
-          >
-            <ShieldCheck className="w-4 h-4" />
+          <a href={ADMIN_URL} target="_blank" rel="noopener noreferrer" onClick={onClose} className="flex items-center gap-3.5 px-4 h-12 border-b border-neutral-100 dark:border-neutral-800 text-[13px] font-semibold text-[#0b1b4d] dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-900 active:bg-neutral-100">
+            <ShieldCheck className="w-5 h-5" />
             Admin Console
+            <ChevronRight className="w-4 h-4 ml-auto opacity-60" />
           </a>
         )}
       </div>
 
-      {/* Inline Theme Switcher */}
-      <div className="px-3 py-2.5 border-t border-neutral-100 dark:border-neutral-900 space-y-1.5">
-        <span className="block text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
-          Appearance
-        </span>
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-900">
-          {(
-            [
-              { id: 'light', label: 'Light', icon: Sun },
-              { id: 'dark', label: 'Dark', icon: Moon },
-              { id: 'system', label: 'Auto', icon: Monitor },
-            ] as { id: ThemeMode; label: string; icon: React.ComponentType<{ className?: string }> }[]
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = themeMode === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleThemeChange(item.id)}
-                className={`inline-flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
-                  active
-                    ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-xs'
-                    : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
-                }`}
-              >
-                <Icon className="w-3 h-3" />
-                {item.label}
-              </button>
-            );
-          })}
+      <div className="px-4 py-2 border-b border-neutral-100 dark:border-neutral-800">
+        <div className="flex items-center gap-3.5 h-9 text-[13px] font-semibold text-[#0b1b4d] dark:text-neutral-100">
+          <Moon className="w-5 h-5" />
+          Dark Mode
+          <button
+            type="button"
+            role="switch"
+            aria-label="Dark Mode"
+            aria-checked={isDark}
+            onClick={() => handleThemeChange(isDark ? 'light' : 'dark')}
+            className={`ml-auto h-6 w-11 rounded-full p-0.5 transition-colors ${isDark ? 'bg-brand' : 'bg-neutral-300'}`}
+          >
+            <span className={`block h-5 w-5 rounded-full bg-white transition-transform ${isDark ? 'translate-x-5' : ''}`} />
+          </button>
         </div>
+        <button type="button" onClick={() => handleThemeChange('system')} className="ml-[34px] text-[11px] text-neutral-500 inline-flex items-center gap-1">
+          <Monitor className="w-3 h-3" /> {themeMode === 'system' ? 'Auto is on' : 'Use Auto'}
+        </button>
       </div>
 
       {/* Sign out */}

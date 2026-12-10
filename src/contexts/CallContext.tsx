@@ -829,9 +829,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
               toast.info(`${callee.displayName} is busy on another call.`);
             } else if (updated.status === 'rejected') {
               toast.info(`${callee.displayName} declined the call.`);
-            } else if (updated.status === 'missed') {
-              toast.info('Call went unanswered.');
-            } else {
+            } else if (updated.status !== 'missed') {
               toast.info(`Call ${updated.status}.`);
             }
             setActiveCall(null);

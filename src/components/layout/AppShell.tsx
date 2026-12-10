@@ -61,8 +61,6 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const [dismissBanner, setDismissBanner] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
 
@@ -73,7 +71,6 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
   useEffect(() => {
     setNotifOpen(false);
     setProfileMenuOpen(false);
-    setMoreMenuOpen(false);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
@@ -81,9 +78,6 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
       if (headerActionsRef.current && !headerActionsRef.current.contains(e.target as Node)) {
         setNotifOpen(false);
         setProfileMenuOpen(false);
-      }
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
-        setMoreMenuOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -93,7 +87,6 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
       } else if (e.key === 'Escape') {
         setNotifOpen(false);
         setProfileMenuOpen(false);
-        setMoreMenuOpen(false);
       }
     };
     document.addEventListener('pointerdown', onPointerDown);
@@ -294,26 +287,6 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               <Link to="/discover" aria-label="BANA home">
                 <BanaLogo />
               </Link>
-              {profile && (
-                <div ref={moreMenuRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNotifOpen(false);
-                      setProfileMenuOpen(false);
-                      setMoreMenuOpen((o) => !o);
-                    }}
-                    aria-label="More options and settings"
-                    aria-expanded={moreMenuOpen}
-                    className={`h-9 w-9 rounded-full flex items-center justify-center transition-colors ${
-                      moreMenuOpen ? 'bg-brand/15 text-brand' : 'bg-[#F3F6FA] dark:bg-neutral-900 hover:bg-neutral-200/80 dark:hover:bg-neutral-800'
-                    }`}
-                  >
-                    <MoreVertical className="w-5 h-5" />
-                  </button>
-                  <ProfileDropdown isOpen={moreMenuOpen} onClose={() => setMoreMenuOpen(false)} align="left" />
-                </div>
-              )}
             </div>
 
             {/* Desktop Search Trigger Bar -> Opens SearchPopup */}
@@ -336,9 +309,9 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 aria-label="Open global search"
-                className="sm:hidden h-10 w-10 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
+                className="sm:hidden h-9 w-9 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
               >
-                <Search className="w-5 h-5" />
+                <Search className="w-[18px] h-[18px]" />
               </button>
 
               {platformSettings.enableMessaging !== false && (
@@ -351,9 +324,9 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                     }
                   }}
                   aria-label="Messenger"
-                  className="relative h-10 w-10 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
+                  className="relative h-9 w-9 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
                 >
-                  <MessageSquare className="w-5 h-5" />
+                  <MessageSquare className="w-[18px] h-[18px]" />
                   {unreadMessages > 0 && (
                     <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-brand text-white ring-2 ring-white dark:ring-neutral-950 text-[10px] font-bold leading-none flex items-center justify-center tabular-nums">
                       {unreadMessages > 99 ? '99+' : unreadMessages}
@@ -375,13 +348,13 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                   }}
                   aria-label="Notifications"
                   aria-expanded={notifOpen}
-                  className={`relative h-10 w-10 rounded-full flex items-center justify-center transition-colors ${
+                  className={`relative h-9 w-9 rounded-full flex items-center justify-center transition-colors ${
                     notifOpen
                       ? 'bg-brand/15 text-brand'
                       : 'bg-[#F3F6FA] dark:bg-neutral-900 hover:bg-neutral-200/80 dark:hover:bg-neutral-800'
                   }`}
                 >
-                  <Bell className="w-5 h-5" />
+                  <Bell className="w-[18px] h-[18px]" />
                   {unreadNotifications > 0 && (
                     <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-600 text-white ring-2 ring-white dark:ring-neutral-950 text-[10px] font-bold leading-none flex items-center justify-center tabular-nums">
                       {unreadNotifications > 99 ? '99+' : unreadNotifications}
@@ -392,24 +365,26 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               </div>
 
               {profile ? (
-                <div className="relative ml-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNotifOpen(false);
-                      setProfileMenuOpen((o) => !o);
-                    }}
-                    aria-label="Open profile menu"
-                    aria-expanded={profileMenuOpen}
-                    className="rounded-full ring-2 ring-transparent hover:ring-brand/40 transition-all"
-                  >
+                <>
+                  <Link to={`/profile/${profile.username}`} aria-label="My profile" className="ml-0.5 rounded-full">
                     <Avatar src={profile.avatarUrl} name={profile.displayName} size="sm" />
-                  </button>
-                  <ProfileDropdown
-                    isOpen={profileMenuOpen}
-                    onClose={() => setProfileMenuOpen(false)}
-                  />
-                </div>
+                  </Link>
+                  <div className="relative -mr-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        setProfileMenuOpen((o) => !o);
+                      }}
+                      aria-label="Open menu"
+                      aria-expanded={profileMenuOpen}
+                      className="h-9 w-7 rounded-lg flex items-center justify-center hover:bg-neutral-100 dark:hover:bg-neutral-900 active:scale-95 transition"
+                    >
+                      <MoreVertical className="w-[18px] h-[18px]" />
+                    </button>
+                    <ProfileDropdown isOpen={profileMenuOpen} onClose={() => setProfileMenuOpen(false)} />
+                  </div>
+                </>
               ) : authPending ? (
                 <div className="ml-1 h-8 w-8 rounded-full bg-neutral-200 dark:bg-neutral-800 animate-pulse" aria-hidden="true" />
               ) : (
@@ -529,8 +504,8 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               }`
             }
           >
-            <Home className="w-[22px] h-[22px] transition-transform" />
-            <span className="text-[11px] font-semibold">Home</span>
+            <Home className="w-5 h-5 transition-transform" />
+            <span className="text-[10px] font-medium">Home</span>
           </NavLink>
 
         {platformSettings.enableReels !== false ? (
@@ -542,8 +517,8 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               }`
             }
           >
-            <Film className="w-[22px] h-[22px] transition-transform" />
-            <span className="text-[11px] font-semibold">Reels</span>
+            <Film className="w-5 h-5 transition-transform" />
+            <span className="text-[10px] font-medium">Reels</span>
           </NavLink>
         ) : (
           <NavLink
@@ -554,8 +529,8 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               }`
             }
           >
-            <Bookmark className="w-[22px] h-[22px] transition-transform" />
-            <span className="text-[11px] font-semibold">Saved</span>
+            <Bookmark className="w-5 h-5 transition-transform" />
+            <span className="text-[10px] font-medium">Saved</span>
           </NavLink>
         )}
 
@@ -596,8 +571,8 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               }`
             }
           >
-            <Users className="w-[22px] h-[22px] transition-transform" />
-            <span className="text-[11px] font-semibold">Groups</span>
+            <Users className="w-5 h-5 transition-transform" />
+            <span className="text-[10px] font-medium">Groups</span>
           </NavLink>
         ) : (
           <NavLink
@@ -608,8 +583,8 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               }`
             }
           >
-            <Bell className="w-[22px] h-[22px] transition-transform" />
-            <span className="text-[11px] font-semibold">Alerts</span>
+            <Bell className="w-5 h-5 transition-transform" />
+            <span className="text-[10px] font-medium">Alerts</span>
           </NavLink>
         )}
 
@@ -622,8 +597,8 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               }`
             }
           >
-            <ShoppingBag className="w-[22px] h-[22px] transition-transform" />
-            <span className="text-[11px] font-semibold">Marketplace</span>
+            <ShoppingBag className="w-5 h-5 transition-transform" />
+            <span className="text-[10px] font-medium">Marketplace</span>
           </NavLink>
         ) : (
           <NavLink
@@ -634,8 +609,8 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               }`
             }
           >
-            <User className="w-[22px] h-[22px] transition-transform" />
-            <span className="text-[11px] font-semibold">Profile</span>
+            <User className="w-5 h-5 transition-transform" />
+            <span className="text-[10px] font-medium">Profile</span>
           </NavLink>
         )}
       </nav>

@@ -324,7 +324,7 @@ export function DiscoverPage() {
     } else {
       setGuestHiddenCreators(next);
     }
-    setRecBanner('Creator hidden from your Smart Discovery feed.');
+    setRecBanner('Creator hidden from your feed.');
     toast.info('Creator hidden from your feed.');
   };
 
@@ -350,7 +350,7 @@ export function DiscoverPage() {
     }
     setActiveCategory('All');
     setLocalDistrict('All Districts');
-    setRecBanner('Smart Discovery signals and hidden items have been reset.');
+    setRecBanner('Recommendation signals and hidden items have been reset.');
     toast.info('Discovery preferences reset.');
   };
 
@@ -455,39 +455,6 @@ export function DiscoverPage() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Main Smart Discovery Column */}
         <div className="lg:col-span-8 space-y-5">
-          {/* Welcome card (dismissible, remembered on this device) */}
-          {!welcomeDismissed && (
-            <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0866FF] via-[#0a56d8] to-[#0a3fae] text-white p-5 shadow-sm">
-              <span aria-hidden="true" className="absolute -right-6 -top-8 h-32 w-32 rounded-full bg-white/15" />
-              <span aria-hidden="true" className="absolute right-10 bottom-[-28px] h-20 w-20 rounded-full bg-white/10" />
-              <span aria-hidden="true" className="absolute right-24 top-6 h-8 w-8 rounded-full bg-white/20" />
-              <button
-                type="button"
-                onClick={() => {
-                  setWelcomeDismissed(true);
-                  try {
-                    localStorage.setItem('bana_welcome_dismissed_v1', '1');
-                  } catch {
-                    /* ignore */
-                  }
-                }}
-                aria-label="Dismiss welcome card"
-                className="absolute top-2 right-2 h-8 w-8 rounded-full hover:bg-white/15 flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </button>
-              <h2 className="relative font-display font-extrabold text-xl">Welcome to BANA</h2>
-              <p className="relative text-sm text-white/85 mt-0.5">Connect · Share · Explore</p>
-              <button
-                type="button"
-                onClick={() => document.getElementById('smart-discovery')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                className="relative mt-4 inline-flex items-center gap-1.5 h-10 px-5 rounded-full bg-white text-brand text-sm font-bold hover:bg-white/90 transition-colors"
-              >
-                Discover Now <span aria-hidden="true">→</span>
-              </button>
-            </section>
-          )}
-
           {/* Stories: one card per person, all of their active stories play in order */}
           <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4">
             <StoryCarousel onAddStory={() => openComposer('story')} />
@@ -504,114 +471,14 @@ export function DiscoverPage() {
               >
                 {profile ? "What's on your mind?" : 'Sign in to post to BANA...'}
               </button>
-              <button
-                type="button"
-                onClick={() => openComposer('image')}
-                aria-label="Photo"
-                title="Photo"
-                className="h-11 w-11 shrink-0 rounded-xl bg-brand/10 text-brand hover:bg-brand/15 flex items-center justify-center transition-colors"
-              >
-                <ImageIcon className="w-5 h-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => openComposer('video')}
-                aria-label="Video"
-                title="Video"
-                className="h-11 w-11 shrink-0 rounded-xl bg-brand/10 text-brand hover:bg-brand/15 flex items-center justify-center transition-colors"
-              >
-                <Video className="w-5 h-5" />
-              </button>
             </div>
-          </section>
-
-          {/* Smart Discovery Interest Bar */}
-          <section id="smart-discovery" className="scroll-mt-20 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h1 className="font-display font-extrabold text-lg leading-tight text-neutral-950 dark:text-white">
-                  Smart Discovery
-                </h1>
-                <p className="text-xs text-neutral-500">
-                  Find what you love · ranked by your interests and authentic engagement
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setInterestsEditorOpen((o) => !o)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  Personalize ({userInterests.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetRecommendations}
-                  title="Reset recommendations"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Reset</span>
-                </button>
-              </div>
-            </div>
-
-            {interestsEditorOpen && (
-              <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 space-y-2">
-                <p className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                  Select topics you want to see more of:
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {DISCOVERY_CATEGORIES.map((cat) => {
-                    const active = userInterests.includes(cat);
-                    return (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => toggleInterest(cat)}
-                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                          active
-                            ? 'bg-brand border-blue-600 text-white'
-                            : 'border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-                        }`}
-                      >
-                        {active && <Check className="w-3 h-3" />}
-                        {cat}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Category filter strip */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
-              <button
-                type="button"
-                onClick={() => setActiveCategory('All')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                  activeCategory === 'All'
-                    ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
-                    : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300'
-                }`}
-              >
-                For You
+            <div className="mt-2.5 pt-2 border-t border-neutral-100 dark:border-neutral-800 grid grid-cols-2">
+              <button type="button" onClick={() => openComposer('image')} className="h-9 rounded-lg inline-flex items-center justify-center gap-2 text-xs font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800">
+                <ImageIcon className="w-4 h-4 text-brand" /> Photo
               </button>
-              {DISCOVERY_CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setActiveCategory(cat)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                    activeCategory === cat
-                      ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
-                      : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+              <button type="button" onClick={() => openComposer('video')} className="h-9 rounded-lg inline-flex items-center justify-center gap-2 text-xs font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800">
+                <Video className="w-4 h-4 text-brand" /> Video
+              </button>
             </div>
           </section>
 
@@ -649,101 +516,6 @@ export function DiscoverPage() {
               onDismissShared={friendSug.dismiss}
             />
           )}
-
-          {/* Trending Reels Strip */}
-          {platformSettings.enableReels !== false && trendingReels.length > 0 && (
-            <section className="rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display font-bold text-sm flex items-center gap-1.5">
-                  <Film className="w-4 h-4 text-brand" /> Trending Reels
-                </h2>
-                <Link to="/reels" className="text-xs font-medium text-brand dark:text-blue-400 hover:underline">
-                  Watch all
-                </Link>
-              </div>
-              <div className="flex flex-nowrap items-stretch gap-3 overflow-x-auto snap-x snap-mandatory overscroll-x-contain no-scrollbar -mx-4 px-4 pb-1">
-                {trendingReels.map((reel) => (
-                  <Link
-                    key={reel.id}
-                    to={`/reels?reel=${reel.id}`}
-                    className="group relative shrink-0 snap-start w-[42%] min-w-[140px] max-w-[190px] aspect-[9/14] rounded-xl overflow-hidden bg-neutral-950 block"
-                  >
-                    {reel.thumbnailUrl ? (
-                      <ResilientImage
-                        src={reel.thumbnailUrl}
-                        alt={reel.caption || reel.authorUsername}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    ) : (
-                      <video src={`${reel.videoUrl}#t=0.001`} muted playsInline preload="metadata" className="w-full h-full object-cover" />
-                    )}
-                    <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/80 to-transparent text-white">
-                      <p className="text-[11px] font-semibold truncate">@{reel.authorUsername}</p>
-                      <p className="text-[10px] font-mono text-white/80 tabular-nums">
-                        {formatCompactNumber(reel.viewsCount)} views
-                      </p>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Feed Sorting Tabs + Local District Filter */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 overflow-x-auto no-scrollbar">
-              {(
-                [
-                  { id: 'recommended', label: 'Recommended' },
-                  { id: 'following', label: 'Following' },
-                  { id: 'latest', label: 'Latest' },
-                  { id: 'popular', label: 'Trending' },
-                ] as { id: SortTab; label: string }[]
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    if (tab.id === 'following' && !firebaseUser) {
-                      openAuthModal('Sign in to see posts from creators you follow.');
-                      return;
-                    }
-                    setSortTab(tab.id);
-                  }}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                    sortTab === tab.id
-                      ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-sm'
-                      : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <select
-                aria-label="Local Bangladesh District Filter"
-                value={localDistrict}
-                onChange={(e) => setLocalDistrict(e.target.value)}
-                className="h-9 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 text-xs font-medium"
-              >
-                {BANGLADESH_DISTRICTS.map((d) => (
-                  <option key={d} value={d}>
-                    {d === 'All Districts' ? 'Bangladesh: All' : d}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => loadFeed(true)}
-                aria-label="Refresh feed"
-                className="h-9 w-9 rounded-xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-900"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              </button>
-            </div>
-          </div>
 
           {/* Feed State */}
           {feedError && (
@@ -795,7 +567,7 @@ export function DiscoverPage() {
                 <Compass className="w-6 h-6" />
               </div>
               <h3 className="font-display font-bold text-base">
-                {sortTab === 'following' ? 'Follow people to fill this feed' : 'No matching posts in Smart Discovery'}
+                {sortTab === 'following' ? 'Follow people to fill this feed' : 'No matching posts'}
               </h3>
               <p className="text-xs text-neutral-500 max-w-sm mx-auto">
                 {searchQuery

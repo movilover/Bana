@@ -160,21 +160,9 @@ function CallButton({
 function CallBackdrop({ avatar }: { avatar?: string }) {
   return (
     <>
-      <div className="absolute inset-0 bg-[#06122e]" aria-hidden="true" />
-      {avatar && (
-        <img
-          src={avatar}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover opacity-30 blur-3xl scale-125"
-        />
-      )}
       <div
         className="absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(85% 55% at 50% 30%, rgba(30,100,230,0.45), rgba(6,18,46,0) 72%), linear-gradient(180deg, rgba(10,42,107,0.55), rgba(6,14,38,0.96))',
-        }}
+        style={{ background: 'radial-gradient(90% 55% at 50% 28%, #0b3fae 0%, #062468 45%, #02103a 100%)' }}
         aria-hidden="true"
       />
     </>
@@ -368,11 +356,7 @@ export function GlobalCallOverlay() {
     : 'Default speaker';
 
   const controls = (activeCall || activeGroupCall) && (
-    <div className="flex flex-wrap items-start justify-center gap-x-6 gap-y-4 rounded-[28px] bg-white/[0.07] backdrop-blur-xl border border-white/10 px-6 py-4">
-      <CallButton label={micMuted ? 'Unmute' : 'Mute'} active={micMuted} onClick={toggleMic} ariaLabel={micMuted ? 'Unmute microphone' : 'Mute microphone'}>
-        {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
-      </CallButton>
-
+    <div className="flex flex-wrap items-start justify-center gap-x-6 gap-y-4 px-4 py-4">
       {(activeCall?.callType === 'video' || activeGroupCall?.callType === 'video') && (
         <>
           <CallButton label="Video" active={camOff} onClick={toggleCam} ariaLabel={camOff ? 'Turn camera on' : 'Turn camera off'}>
@@ -383,6 +367,10 @@ export function GlobalCallOverlay() {
           </CallButton>
         </>
       )}
+
+      <CallButton label={micMuted ? 'Unmute' : 'Mute'} active={micMuted} onClick={toggleMic} ariaLabel={micMuted ? 'Unmute microphone' : 'Mute microphone'}>
+        {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+      </CallButton>
 
       {audioOutputs.length > 1 && (
         <CallButton label="Speaker" onClick={cycleSpeaker} ariaLabel="Change audio output speaker" title={speakerLabel}>

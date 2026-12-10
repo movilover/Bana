@@ -78,8 +78,8 @@ export const AUTO_HOME_KINDS: ReadonlyArray<UploadTaskKind> = ['post', 'photo', 
 
 export const UPLOAD_SUCCESS_TEXT: Record<UploadTaskKind, { title: string; sub: string }> = {
   post: { title: 'Post Published Successfully!', sub: 'Your post is now live on BANA' },
-  photo: { title: 'Photo Uploaded Successfully!', sub: 'Your photo is now live on BANA' },
-  video: { title: 'Video Uploaded Successfully!', sub: 'Your video is now live on BANA' },
+  photo: { title: 'Photo Uploaded!', sub: 'Your photo has been successfully uploaded.' },
+  video: { title: 'Video Uploaded!', sub: 'Your video has been successfully uploaded.' },
   reel: { title: 'Reel Published Successfully!', sub: 'Your reel is now live in Reels' },
   story: { title: 'Story Posted Successfully!', sub: 'Your story is visible for 24 hours' },
 };
@@ -115,7 +115,7 @@ export function completeUploadTask(id: string, opts: { announce?: boolean } = {}
   }
   if (opts.announce && done) announceUploadSuccess(done.kind);
   // When the success popup takes over, the progress card only needs to stay long enough to show 100%.
-  window.setTimeout(() => dismissUploadTask(id), opts.announce ? 900 : 4000);
+  window.setTimeout(() => dismissUploadTask(id), opts.announce ? 0 : 4000);
 }
 
 export function failUploadTask(id: string, error: string, opts: { retryable?: boolean } = {}) {

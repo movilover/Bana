@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Check, Home, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import {
   AUTO_HOME_KINDS,
   UPLOAD_SUCCESS_TEXT,
@@ -108,7 +108,7 @@ export function UploadSuccessHost() {
           }}
           className="mt-6 w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
         >
-          <Home className="w-[18px] h-[18px]" /> Go to Home
+          Done
         </button>
       </div>
     </div>
