@@ -222,6 +222,22 @@ export function ProfilePage() {
   const [reelStatusInput, setReelStatusInput] = useState<'active' | 'draft'>('active');
   const [savingReelEdit, setSavingReelEdit] = useState(false);
   const [deleteReelTarget, setDeleteReelTarget] = useState<BanaReel | null>(null);
+  // Opened from the Reels viewer menu: /profile/:username?editReel=<id>
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('editReel');
+    const r = id ? reels.find((x) => x.id === id) : undefined;
+    if (!r || r.authorId !== firebaseUser?.uid || r.status === 'removed') return;
+    setEditingReel(r);
+    setReelTitleInput(r.title || '');
+    setReelCaptionInput(r.caption || '');
+    setReelDescInput(r.description || '');
+    setReelSoundInput(r.soundName || 'Original Audio');
+    setReelTagsInput((r.hashtags || []).map((h) => `#${h}`).join(', '));
+    setReelCatInput(r.category || 'Entertainment');
+    setReelVisInput(r.visibility || 'public');
+    setReelStatusInput(r.status === 'draft' ? 'draft' : 'active');
+    navigate(window.location.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), ''), { replace: true });
+  }, [reels, firebaseUser?.uid]);
   const [deletingReel, setDeletingReel] = useState(false);
 
   const loadConnections = useCallback(async (userObj: BanaUser, isOwn: boolean) => {

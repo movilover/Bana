@@ -125,7 +125,7 @@ function ReelSlide({
   onBoostCategory: (cat?: DiscoveryCategory, delta?: number) => void;
   onModeChange: (mode: 'auto' | 'saver') => void;
 }) {
-  const { firebaseUser, openAuthModal } = useAuth();
+  const { firebaseUser, openAuthModal, profile: viewerProfile } = useAuth();
   const toast = useToast();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -147,6 +147,10 @@ function ReelSlide({
   const saveBusyRef = useRef(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) setConfirmDelete(false);
+  }, [menuOpen]);
   const [captionsEnabled, setCaptionsEnabled] = useState(Boolean(reel.captionsVttUrl));
   // Fit strategy: automatic from real video size vs. the reel box, with a manual Fill/Fit override.
   const [fitOverride, setFitOverride] = useState<'cover' | 'contain' | null>(null);
@@ -879,6 +883,30 @@ function ReelSlide({
                   ))}
                 </div>
               </div>
+
+              {firebaseUser?.uid === reel.authorId && (
+                <>
+                  <a href={`${import.meta.env.BASE_URL}profile/${viewerProfile?.username || reel.authorUsername}?editReel=${reel.id}`} className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-white/10 text-left">
+                    Edit Reel
+                  </a>
+                  <button
+                    type="button"
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-white/10 text-left text-rose-400"
+                    onClick={async () => {
+                      if (!confirmDelete) return setConfirmDelete(true);
+                      try {
+                        await deleteDoc(doc(db, 'reels', reel.id));
+                        window.location.assign(`${import.meta.env.BASE_URL}profile/${reel.authorUsername}`);
+                      } catch {
+                        setConfirmDelete(false);
+                        toast.error('Could not delete this Reel. Please try again.');
+                      }
+                    }}
+                  >
+                    {confirmDelete ? 'Tap again to delete permanently' : 'Delete Reel'}
+                  </button>
+                </>
+              )}
 
               <button
                 type="button"

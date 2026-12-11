@@ -455,7 +455,7 @@ export function DiscoverPage() {
 
   return (
     <AppShell>
-      <div className="bana-home max-w-6xl mx-auto px-0 sm:px-6 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="bana-home w-full lg:max-w-6xl lg:mx-auto px-0 sm:px-6 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Main Smart Discovery Column */}
         <div className="bana-feed min-w-0 lg:col-span-8 space-y-2 sm:space-y-4">
           {/* Stories: one card per person, all of their active stories play in order */}
