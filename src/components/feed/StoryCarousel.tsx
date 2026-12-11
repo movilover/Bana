@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { sendStoryMessage } from '@/src/lib/storyMessage';
+import { ShareToMessengerModal } from './ShareToMessengerModal';
+import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { LiveVerifiedBadge } from '@/src/components/common/LiveVerifiedBadge';
 import {
   Plus,
@@ -124,6 +126,8 @@ export function StoryCarousel({
   const [reloadKey, setReloadKey] = useState(0);
   const [showAll, setShowAll] = useState(false);
   const [viewersOpen, setViewersOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const linkedStoryRef = useRef(false);
   const uploadTasks = useUploadTasks();
   const storyTask = [...uploadTasks].reverse().find((t) => t.kind === 'story') || null;
 
@@ -270,6 +274,15 @@ export function StoryCarousel({
     [stories, markStoryViewed]
   );
 
+  useEffect(() => {
+    if (linkedStoryRef.current) return;
+    const id = new URLSearchParams(window.location.search).get('story');
+    const idx = id ? stories.findIndex((st) => st.id === id) : -1;
+    if (idx < 0) return;
+    linkedStoryRef.current = true;
+    openStoryAt(idx);
+  }, [stories, openStoryAt]);
+
   const goNext = useCallback(() => {
     if (activeIndex === null) return;
     if (activeIndex < stories.length - 1) {
@@ -369,7 +382,15 @@ export function StoryCarousel({
       openAuthModal('Sign in to react to stories.');
       return;
     }
-    if (!activeStory || reactBusyRef.current) return;
+    if (!activeStory || reactBusyRef.current || activeStory.authorId === firebaseUser.uid) return;
+    if (!userReaction && profile) {
+      void sendStoryMessage(
+        { uid: firebaseUser.uid, displayName: profile.displayName, username: profile.username, avatarUrl: profile.avatarUrl },
+        { uid: activeStory.authorId, displayName: activeStory.authorName, username: activeStory.authorUsername, avatarUrl: activeStory.authorAvatar },
+        activeStory,
+        `Reacted (${reaction}) to your story`
+      ).catch(() => {});
+    }
     const previous = userReaction;
     const isRemoving = mode === 'toggle' && previous === reaction;
     if (!isRemoving && previous === reaction) return; // a hold on the reaction you already have changes nothing
@@ -433,6 +454,14 @@ export function StoryCarousel({
         message: msg,
         createdAt: serverTimestamp(),
       });
+      if (activeStory.authorId !== firebaseUser.uid) {
+        await sendStoryMessage(
+          { uid: firebaseUser.uid, displayName: profile.displayName, username: profile.username, avatarUrl: profile.avatarUrl },
+          { uid: activeStory.authorId, displayName: activeStory.authorName, username: activeStory.authorUsername, avatarUrl: activeStory.authorAvatar },
+          activeStory,
+          msg
+        );
+      }
       if (activeStory.authorId !== firebaseUser.uid) {
         await addDoc(collection(db, 'notifications'), {
           recipientId: activeStory.authorId,
@@ -899,6 +928,19 @@ export function StoryCarousel({
                 )}
               </div>
 
+              {firebaseUser?.uid === activeStory.authorId ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPaused(true);
+                    setShareOpen(true);
+                  }}
+                  className="w-full h-11 rounded-full bg-white/15 text-white text-sm font-semibold"
+                >
+                  Share to Messenger
+                </button>
+              ) : (
+                <>
               <StoryReactionBar
                 current={userReaction}
                 counts={reactionCounts}
@@ -926,6 +968,28 @@ export function StoryCarousel({
                   <Send className="w-5 h-5" />
                 </button>
               </form>
+                </>
+              )}
+              {shareOpen && (
+                <div className="relative z-[120]">
+                  <ShareToMessengerModal
+                    isOpen
+                    onClose={() => {
+                      setShareOpen(false);
+                      setPaused(false);
+                    }}
+                    payload={{
+                      targetType: 'story',
+                      targetId: activeStory.id,
+                      authorId: activeStory.authorId,
+                      authorName: activeStory.authorName,
+                      authorUsername: activeStory.authorUsername,
+                      content: activeStory.caption || 'Story',
+                      mediaUrl: activeStory.mediaType === 'image' ? activeStory.mediaUrl : '',
+                    }}
+                  />
+                </div>
+              )}
             </div>
             {viewersOpen && activeStory && (
               <StoryViewersSheet

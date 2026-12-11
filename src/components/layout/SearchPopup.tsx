@@ -148,7 +148,7 @@ export function SearchPopup({
   // Live debounced search across Users, Posts, Hashtags, Communities, Reels/Videos
   useEffect(() => {
     if (!isOpen) return;
-    const clean = term.trim().toLowerCase().replace(/^#/, '');
+    const clean = term.trim().toLowerCase().replace(/^#/, '').replace(/^@/, '');
     if (!clean) {
       setUsers([]);
       setPosts([]);

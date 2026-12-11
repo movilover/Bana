@@ -177,6 +177,9 @@ export function MessengerPage() {
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
+  type VoiceMeta = { duration: number; waveform: number[] };
+  const [outgoing, setOutgoing] = useState<{ file: File; url: string; convId: string; kind: 'image' | 'file'; voice?: VoiceMeta; failed?: boolean } | null>(null);
+  useEffect(() => () => { if (outgoing) URL.revokeObjectURL(outgoing.url); }, [outgoing?.url]);
   const [pendingMedia, setPendingMedia] = useState<{ file: File; url: string; convId: string } | null>(null);
   useEffect(() => () => { if (pendingMedia) URL.revokeObjectURL(pendingMedia.url); }, [pendingMedia]);
   const [failedUpload, setFailedUpload] = useState<{ file: File; kind: 'image' | 'file'; convId: string } | null>(null);
@@ -923,7 +926,7 @@ export function MessengerPage() {
     },
   });
 
-  const handleFileUpload = async (file: File, kind: 'image' | 'file') => {
+  const handleFileUpload = async (file: File, kind: 'image' | 'file', voice?: VoiceMeta) => {
     if (!activeConv || pairBlockStatus !== 'allowed' || profile.messagingRestricted) return;
     if (!isSafeFileName(file.name)) {
       setErrorMsg('Executable or script files are blocked in BANA Messenger.');
@@ -934,6 +937,9 @@ export function MessengerPage() {
     setUploadPct(0);
     setFailedUpload(null);
     setErrorMsg(null);
+    const convId = activeConv.id;
+    setOutgoing({ file, url: URL.createObjectURL(file), convId, kind, voice });
+    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
     try {
       const processed = kind === 'image' && file.type.startsWith('image/') ? await compressImageFile(file) : file;
       const msgType: BanaMessage['type'] = file.type.startsWith('image/')
@@ -949,14 +955,16 @@ export function MessengerPage() {
         setUploadPct
       );
       await sendMessage({
-        type: msgType,
+        type: voice ? 'voice' : msgType,
+        ...(voice ? { audioDuration: voice.duration, audioWaveform: voice.waveform } : {}),
         mediaUrl: url,
         fileName: processed.name,
         fileSize: processed.size,
       });
+      setOutgoing(null);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Upload failed.');
-      setFailedUpload({ file, kind, convId: activeConv.id });
+      setOutgoing((o) => (o ? { ...o, failed: true } : o));
     } finally {
       setUploading(false);
     }
@@ -1940,7 +1948,9 @@ export function MessengerPage() {
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    if (m.type === 'shared_reel' && m.sharedTargetId) {
+                                    if ((m.sharedSnapshot?.targetType as string) === 'story') {
+                                      navigate(`/discover?story=${encodeURIComponent(m.sharedTargetId || '')}`);
+                                    } else if (m.type === 'shared_reel' && m.sharedTargetId) {
                                       navigate(`/reels?reel=${encodeURIComponent(m.sharedTargetId)}`);
                                     } else {
                                       navigate(`/profile/${m.sharedSnapshot!.authorUsername}`);
@@ -2159,6 +2169,31 @@ export function MessengerPage() {
                 })}
                 {!threadSearchQuery.trim() &&
                   callTail.map((call) => <CallHistoryCard key={`call-${call.id}`} call={call} uid={firebaseUser.uid} />)}
+                {outgoing && outgoing.convId === activeConv.id && (
+                  <div className="flex flex-col items-end gap-1" role="status">
+                    <div className="relative max-w-[75%] overflow-hidden rounded-2xl">
+                      {outgoing.voice ? (
+                        <div className="px-5 py-3 bg-brand text-white text-sm">Voice message · {outgoing.voice.duration}s</div>
+                      ) : outgoing.file.type.startsWith('video/') ? (
+                        <video src={outgoing.url} muted playsInline className="block max-h-80 max-w-full" />
+                      ) : outgoing.file.type.startsWith('image/') ? (
+                        <img src={outgoing.url} alt="Sending" className="block max-h-80 max-w-full" />
+                      ) : (
+                        <div className="px-5 py-3 bg-brand text-white text-sm truncate">{outgoing.file.name}</div>
+                      )}
+                      {!outgoing.failed && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                          <span className="h-8 w-8 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                        </div>
+                      )}
+                    </div>
+                    {outgoing.failed ? (
+                      <button type="button" onClick={() => void handleFileUpload(outgoing.file, outgoing.kind, outgoing.voice)} className="text-[11px] font-semibold text-rose-500 underline">Not sent. Tap to retry</button>
+                    ) : (
+                      <span className="text-[11px] text-neutral-500 tabular-nums">Sending {Math.round(uploadPct)}%</span>
+                    )}
+                  </div>
+                )}
                 <div ref={bottomRef} />
               </div>
 
@@ -2206,6 +2241,15 @@ export function MessengerPage() {
                     storagePrefix={`messages/${activeConv.id}`}
                     submitLabel="Send Voice"
                     onCancel={() => setShowVoice(false)}
+                    onSend={
+                      uploading
+                        ? undefined
+                        : (blob, duration, waveform) => {
+                            setShowVoice(false);
+                            const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+                            void handleFileUpload(new File([blob], `voice_${Date.now()}.${ext}`, { type: blob.type || 'audio/webm' }), 'file', { duration, waveform });
+                          }
+                    }
                     onUploaded={async (payload) => {
                       await sendMessage({
                         type: 'voice',
@@ -2219,48 +2263,34 @@ export function MessengerPage() {
                 )}
 
                 {pendingMedia && pendingMedia.convId === activeConv.id && (
-                  <div className="px-3 py-2 flex items-end gap-3">
-                    {pendingMedia.file.type.startsWith('video/') ? (
-                      <video src={pendingMedia.url} controls playsInline className="max-h-48 min-w-0 max-w-[60%] rounded-2xl bg-black" />
-                    ) : (
-                      <img src={pendingMedia.url} alt="Selected photo" className="max-h-48 min-w-0 max-w-[60%] rounded-2xl" />
-                    )}
-                    <div className="ml-auto flex gap-2 text-xs font-semibold">
-                      <button type="button" onClick={() => setPendingMedia(null)} className="h-9 px-3 rounded-full">Cancel</button>
-                      <button
-                        type="button"
-                        disabled={uploading}
-                        onClick={() => {
-                          const { file } = pendingMedia;
-                          setPendingMedia(null);
-                          void handleFileUpload(file, 'image');
-                        }}
-                        className="h-9 px-4 rounded-full bg-brand text-white disabled:opacity-50"
-                      >
-                        Send
+                  <div className="px-3 pt-2">
+                    <div className="relative inline-block">
+                      {pendingMedia.file.type.startsWith('video/') ? (
+                        <video src={pendingMedia.url} muted playsInline className="h-28 w-24 rounded-2xl object-cover bg-black" />
+                      ) : (
+                        <img src={pendingMedia.url} alt="Selected photo" className="h-28 w-24 rounded-2xl object-cover" />
+                      )}
+                      <button type="button" onClick={() => setPendingMedia(null)} aria-label="Remove selected media" className="absolute top-1 right-1 h-7 w-7 rounded-full bg-black/70 text-white flex items-center justify-center">
+                        <X className="w-4 h-4" />
                       </button>
                     </div>
-                  </div>
-                )}
-                {uploading && (
-                  <div role="status" className="px-3 py-1.5 flex items-center gap-2 text-[11px] text-neutral-500">
-                    <div className="h-1 flex-1 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
-                      <div className="h-full bg-brand transition-all" style={{ width: `${uploadPct}%` }} />
-                    </div>
-                    <span className="tabular-nums">Sending {Math.round(uploadPct)}%</span>
-                  </div>
-                )}
-                {!uploading && failedUpload && failedUpload.convId === activeConv.id && (
-                  <div className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-rose-600">
-                    <span className="truncate">Not sent: {failedUpload.file.name}</span>
-                    <button type="button" onClick={() => void handleFileUpload(failedUpload.file, failedUpload.kind)} className="font-semibold underline shrink-0">Retry</button>
                   </div>
                 )}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (!textInput.trim()) return;
-                    void sendSafely({ type: 'text', text: textInput.trim() });
+                    const text = textInput.trim();
+                    if (pendingMedia && pendingMedia.convId === activeConv.id) {
+                      if (uploading) return;
+                      const { file } = pendingMedia;
+                      setPendingMedia(null);
+                      void handleFileUpload(file, 'image').then(() => {
+                        if (text) void sendSafely({ type: 'text', text });
+                      });
+                      return;
+                    }
+                    if (!text) return;
+                    void sendSafely({ type: 'text', text });
                   }}
                   className="flex items-center gap-2"
                 >
@@ -2343,7 +2373,7 @@ export function MessengerPage() {
 
                   <button
                     type="submit"
-                    disabled={!textInput.trim() || uploading || pairBlockStatus !== 'allowed' || profile.messagingRestricted}
+                    disabled={(!textInput.trim() && !(pendingMedia && pendingMedia.convId === activeConv.id)) || uploading || pairBlockStatus !== 'allowed' || profile.messagingRestricted}
                     className="h-11 w-11 rounded-full bg-brand text-white text-xs font-semibold hover:bg-brand-hover disabled:opacity-50 inline-flex items-center justify-center shrink-0 shadow-sm"
                   >
                     <Send className="w-4 h-4" />

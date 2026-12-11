@@ -5,6 +5,8 @@ import { uploadMediaWithProgress } from '@/src/lib/mediaUtils';
 interface VoiceRecorderProps {
   uid: string;
   storagePrefix: string;
+  /** When given, the recording is handed over at once and the caller uploads it. */
+  onSend?: (blob: Blob, durationSeconds: number, waveform: number[]) => void;
   onUploaded: (payload: { audioUrl: string; durationSeconds: number; waveform: number[] }) => Promise<void> | void;
   onCancel?: () => void;
   submitLabel?: string;
@@ -14,6 +16,7 @@ export function VoiceRecorder({
   uid,
   storagePrefix,
   onUploaded,
+  onSend,
   onCancel,
   submitLabel = 'Post Voice',
 }: VoiceRecorderProps) {
@@ -177,6 +180,11 @@ export function VoiceRecorder({
     if (!audioBlob || seconds < 1) return;
     if (audioBlob.size > 15 * 1024 * 1024) {
       setError('Voice recording exceeds the 15 MB limit.');
+      return;
+    }
+    if (onSend) {
+      onSend(audioBlob, Math.max(1, seconds), waveform.length ? waveform : Array.from({ length: 20 }, () => 40));
+      resetRecording();
       return;
     }
     setStatus('uploading');

@@ -21,7 +21,7 @@ import { logFirestoreError, OperationType } from '@/src/lib/firebaseErrors';
 import { checkPairBlockedAndPrivacy } from '@/src/lib/webrtcCalling';
 
 export interface SharePayload {
-  targetType: 'post' | 'reel';
+  targetType: 'post' | 'reel' | 'story';
   targetId: string;
   authorId: string;
   authorName: string;
@@ -76,7 +76,7 @@ export function ShareToMessengerModal({
 
   if (!isOpen || !payload) return null;
 
-  const shareUrl =
+  const shareUrl = payload.targetType === 'story' ? `${window.location.origin}${import.meta.env.BASE_URL}discover?story=${payload.targetId}` :
     payload.targetType === 'reel'
       ? `${window.location.origin}/reels?reel=${encodeURIComponent(payload.targetId)}`
       : `${window.location.origin}/profile/${payload.authorUsername}`;
@@ -114,7 +114,7 @@ export function ShareToMessengerModal({
         return !data.isGroup && Array.isArray(data.participantIds) && data.participantIds.includes(friend.uid);
       });
 
-      const summaryText = `Shared a ${payload.targetType === 'reel' ? 'Reel' : 'post'}`;
+      const summaryText = `Shared a ${payload.targetType === 'reel' ? 'Reel' : payload.targetType}`;
       let convId = existing?.id;
       if (!convId) {
         const convRef = await addDoc(collection(db, 'conversations'), {

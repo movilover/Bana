@@ -1206,6 +1206,14 @@ export function ProfilePage() {
 
                   <div className="order-3 flex flex-wrap items-center justify-center gap-2 text-xs text-neutral-500">
                     <span>@{targetUser.username}</span>
+                    <button
+                      type="button"
+                      aria-label="Copy username"
+                      onClick={() => void navigator.clipboard?.writeText(targetUser.username)}
+                      className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-neutral-100 dark:bg-neutral-800 active:scale-95"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
                     {targetUser.creatorCategory && (
                       <>
                         <span>·</span>
