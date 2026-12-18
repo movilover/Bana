@@ -57,7 +57,7 @@ jobs:
         run: npm run lint:all
 
       - name: Build user site + admin into dist/
-        run: npm run build:all
+        run: npm run build
         env:
           VITE_BASE_PATH: ${{ steps.base.outputs.path }}
           VITE_ADMIN_URL: ${{ vars.VITE_ADMIN_URL || format('{0}/admin/', steps.base.outputs.origin) }}
