@@ -168,10 +168,6 @@ export interface MultiCloudUploadOptions {
   onProgress?: (pct: number) => void;
   abortSignal?: AbortSignal;
   overrideProviderConfig?: StorageProviderConfig;
-  /** Media Routing: the backup chosen for this media type. null = no backup, undefined = global backup as before. */
-  overrideBackup?: StorageProviderConfig | null;
-  /** Extra non-secret fields stored on the mediaAssets row (e.g. routing / fallback info). Core fields always win. */
-  extraFields?: Record<string, unknown>;
   queueBackup?: boolean;
 }
 
@@ -195,8 +191,7 @@ export async function uploadToMultiCloudStorage(
 
   inFlightUploadKeys.add(dedupeKey);
   try {
-    const { primary, backup: globalBackup } = await resolveActivePrimaryAndBackup();
-    const backup = opts.overrideBackup !== undefined ? opts.overrideBackup : globalBackup;
+    const { primary, backup } = await resolveActivePrimaryAndBackup();
     const targetConfig = opts.overrideProviderConfig || primary;
     const brokerUrl = resolveBrokerBaseUrl(targetConfig);
 
@@ -213,7 +208,6 @@ export async function uploadToMultiCloudStorage(
 
     // Pre-create mediaAsset row in 'uploading' state
     const assetDocRef = await addDoc(collection(db, 'mediaAssets'), {
-      ...(opts.extraFields || {}),
       ownerUid: opts.ownerUid,
       mediaCategory: opts.mediaCategory,
       sourceCollection: opts.sourceCollection,

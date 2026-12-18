@@ -42,8 +42,6 @@ export interface BanaUser {
   coverUrl?: string;
   location?: string;
   website?: string;
-  /** Optional "Works at" line shown on the profile. */
-  workplace?: string;
   creatorCategory?: string;
   interests?: DiscoveryCategory[];
   onboardingCompleted?: boolean;
@@ -96,6 +94,8 @@ export interface PlatformSettings {
   allowEmailPasswordSignIn?: boolean;
   requireEmailVerification?: boolean;
   enableReels: boolean;
+  /** Story-based Highlights. OFF unless explicitly true; needs matching Firestore rules before activation. */
+  enableStoryHighlights?: boolean;
   enableMarketplace: boolean;
   enableCalling: boolean;
   enableMessaging?: boolean;
@@ -144,7 +144,6 @@ export interface CallingServiceSettings {
 }
 
 export type ChatBubbleStyle = 'classic' | 'minimal' | 'soft';
-export type ChatAccent = 'brand' | 'graphite' | 'emerald' | 'violet' | 'rose';
 
 export interface BanaUserSettings {
   uid: string;
@@ -153,11 +152,6 @@ export interface BanaUserSettings {
   themeMode: ThemeMode;
   messengerTheme: MessengerThemeMode;
   chatBubbleStyle?: ChatBubbleStyle;
-  chatAccent?: ChatAccent;
-  /** Per-conversation colour overrides (conversation id -> colour). Kept in the user's own settings. */
-  chatAccentByConv?: Record<string, ChatAccent>;
-  /** Message ids the user chose to hide for themselves ("Delete for me"), newest last, capped. */
-  hiddenMessageIds?: string[];
   messengerSoundEnabled?: boolean;
   callNotificationsEnabled?: boolean;
   isPrivateAccount?: boolean;
@@ -242,10 +236,6 @@ export interface BanaPost {
   pollQuestion?: string;
   pollOptions?: PollOption[];
   pollVoters?: Record<string, string>;
-  /** Background theme id for short text posts (see lib/textPostThemes). Absent on older posts. */
-  textTheme?: string;
-  /** How photos / video are presented: 'classic' (default, omitted), 'columns' (grid) or 'frame'. */
-  layout?: 'classic' | 'columns' | 'frame';
   hashtags?: string[];
   taggedUsernames?: string[];
   locationName?: string;
@@ -325,9 +315,6 @@ export interface BanaReel {
   audioId?: string;
   /** Video URL of the source reel, played as this reel's sound when it was made with "Use this audio". */
   audioSourceUrl?: string;
-  /** Optional playback range chosen in the Reel editor (the file itself is not re-encoded). */
-  trimStartSeconds?: number;
-  trimEndSeconds?: number;
   hashtags?: string[];
   durationSeconds?: number;
   visibility: 'public' | 'followers' | 'only_me';
@@ -575,14 +562,11 @@ export interface BanaNotification {
     | 'community'
     | 'marketplace'
     | 'monetization'
-    | 'ad'
-    | 'post';
+    | 'ad';
   title: string;
   body: string;
   linkUrl: string;
   dedupeKey?: string;
-  /** Optional: the notification disappears from the lists after this time (new-post alerts last 24 hours). */
-  expiresAt?: any;
   isRead: boolean;
   createdAt?: any;
 }
@@ -619,6 +603,8 @@ export interface CreatorApplication {
 export interface MonetizationPolicy {
   id: string;
   monetizationEnabled: boolean;
+  /** Creator revenue share is OFF until an authorised admin enables it AND sets the percentages. */
+  revenueShareEnabled?: boolean;
   creatorSharePct: number;
   platformSharePct: number;
   minFollowers: number;
