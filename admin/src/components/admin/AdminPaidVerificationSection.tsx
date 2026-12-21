@@ -52,7 +52,7 @@ const PAGE_SIZE = 10;
 const FETCH_SIZE = 50; // server page size (cursor pagination; 'Load more' fetches the next page)
 const SEARCH_CAP = 25; // per search query
 const field =
-  'rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-[#1877F2]';
+  'rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-brand';
 
 const fmtDate = (v: any) => (toMillis(v) ? new Date(toMillis(v)).toLocaleString() : '—');
 
@@ -252,7 +252,7 @@ export function AdminPaidVerificationSection({
     <AdminCard className="p-4 sm:p-5 space-y-4">
       <div>
         <h2 className="font-display font-bold text-lg flex items-center gap-2">
-          <BadgeCheck className="w-5 h-5 text-[#1877F2]" /> Paid Profile Verification
+          <BadgeCheck className="w-5 h-5 text-brand" /> Paid Profile Verification
         </h2>
         <p className="text-xs text-neutral-500">
           Transaction IDs are unverified claims. Approve only after you have matched the payment in your own bKash / Nagad /
@@ -269,7 +269,7 @@ export function AdminPaidVerificationSection({
             type="button"
             onClick={() => setView(t.id)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 ${
-              view === t.id ? 'bg-[#1877F2] text-white' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300'
+              view === t.id ? 'bg-brand-solid text-white' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300'
             }`}
           >
             {t.id === 'settings' && <Settings2 className="w-3.5 h-3.5" />}
@@ -492,7 +492,7 @@ function Btn({
 }) {
   const tones = {
     neutral: 'border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800',
-    primary: 'bg-[#1877F2] hover:bg-[#166FE5] text-white',
+    primary: 'bg-brand-solid hover:bg-brand-solid-hover text-white',
     danger: 'bg-red-600 hover:bg-red-700 text-white',
   };
   return (
@@ -661,7 +661,7 @@ function PaymentSettingsPanel({
           </div>
         ))}
       </div>
-      <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#1877F2] hover:bg-[#166FE5] disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 inline-flex items-center gap-2">
+      <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-brand-solid hover:bg-brand-solid-hover disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 inline-flex items-center gap-2">
         {saving && <Loader2 className="w-4 h-4 animate-spin" />} Save settings
       </button>
       <p className="text-[11px] text-neutral-500">

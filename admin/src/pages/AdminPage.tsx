@@ -34,6 +34,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   Timestamp,
   where,
   type QueryConstraint,
@@ -60,6 +61,8 @@ import { ConfirmDialog } from '@/src/components/common/ConfirmDialog';
 import { AdminOverviewSection, type OverviewCounts } from '@/src/components/admin/AdminOverviewSection';
 import { AdminAlertsSection } from '@/src/components/admin/AdminAlertsSection';
 import { AdminUsersSection } from '@/src/components/admin/AdminUsersSection';
+import { LoadMoreBar } from '@/src/components/admin/LoadMoreBar';
+import { ADMIN_PAGE_SIZE, appendUniqueById, isExhausted, oldestCursor } from '@/src/lib/adminPaging';
 import { AdminVerificationsSection } from '@/src/components/admin/AdminVerificationsSection';
 import { AdminPaidVerificationSection } from '@/src/components/admin/AdminPaidVerificationSection';
 import { AdminFriendSuggestionsSection } from '@/src/components/admin/AdminFriendSuggestionsSection';
@@ -190,6 +193,32 @@ export function AdminPage() {
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [adminRolesList, setAdminRolesList] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  // ADM-01: "Load older" cursor pagination for the capped lists (newest-first, keyed by createdAt).
+  const [paging, setPaging] = useState<Record<string, { loading: boolean; exhausted: boolean }>>({});
+  const loadOlder = async (key: string, colName: string, list: any[], setList: (v: any[]) => void) => {
+    const cursor = oldestCursor(list, 'createdAt');
+    if (cursor === null) { setPaging((p) => ({ ...p, [key]: { loading: false, exhausted: true } })); return; }
+    setPaging((p) => ({ ...p, [key]: { loading: true, exhausted: false } }));
+    try {
+      const snap = await getDocs(query(collection(db, colName), orderBy('createdAt', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE)));
+      const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const { merged, added } = appendUniqueById(list, rows);
+      setList(merged);
+      setPaging((p) => ({ ...p, [key]: { loading: false, exhausted: isExhausted(rows.length, ADMIN_PAGE_SIZE, added) } }));
+    } catch (e: any) {
+      setPaging((p) => ({ ...p, [key]: { loading: false, exhausted: false } }));
+      errorAction(`Could not load older ${key}: ${String(e?.message || e)}`);
+    }
+  };
+  const pagingBar = (key: string, colName: string, label: string, list: any[], setList: (v: any[]) => void) => (
+    <LoadMoreBar
+      label={label}
+      loadedCount={list.length}
+      loading={!!paging[key]?.loading}
+      exhausted={!!paging[key]?.exhausted}
+      onLoadMore={() => void loadOlder(key, colName, list, setList)}
+    />
+  );
   const [boostPackages, setBoostPackages] = useState<BoostPackage[]>([]);
   const [paymentRequests, setPaymentRequests] = useState<any[]>([]);
   const [verificationRequests, setVerificationRequests] = useState<any[]>([]);
@@ -355,6 +384,23 @@ export function AdminPage() {
         }
       };
 
+      // ADM-01: the newest-N lists above can hide OLDER items that still need action. Always also fetch
+      // everything awaiting action (status filter, no ordering => no composite index) and merge by id.
+      const fetchAwaitingAction = async (colName: string, statuses: string[]): Promise<any[]> => {
+        try {
+          const s = await getDocs(query(collection(db, colName), where('status', 'in', statuses), limit(300)));
+          return s.docs.map((d) => ({ id: d.id, ...d.data() }));
+        } catch {
+          return [];
+        }
+      };
+      const mergeNewestFirst = (primary: any[], extra: any[]): any[] => {
+        const seen = new Set(primary.map((x) => x.id));
+        const merged = [...primary, ...extra.filter((x) => !seen.has(x.id))];
+        const ms = (x: any) => x?.createdAt?.toMillis?.() ?? (typeof x?.createdAt === 'number' ? x.createdAt : 0);
+        return merged.sort((a, b) => ms(b) - ms(a));
+      };
+
       const safeCount = async (colName: string): Promise<number | undefined> => {
         try {
           const snap = await getCountFromServer(collection(db, colName));
@@ -492,9 +538,13 @@ export function AdminPage() {
       setListings(l);
       setCommunities(com);
       setReports(rep);
-      setApplications(app);
+      const [appPending, payPending] = await Promise.all([
+        fetchAwaitingAction('creatorApplications', ['pending', 'needs_info', 'appealed']),
+        fetchAwaitingAction('payoutRequests', ['pending', 'approved', 'processing']),
+      ]);
+      setApplications(mergeNewestFirst(app, appPending));
       setEarnings(earn);
-      setPayouts(pay);
+      setPayouts(mergeNewestFirst(pay, payPending));
       setCampaigns(ad);
       setAdminRolesList(roles);
       setAuditLogs(logs);
@@ -926,7 +976,7 @@ export function AdminPage() {
         <aside className="lg:col-span-3 space-y-2">
           <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-mono uppercase tracking-wider text-[#1877F2] font-bold">
+              <p className="text-[11px] font-mono uppercase tracking-wider text-brand font-bold">
                 Super Admin Panel
               </p>
               <button
@@ -968,7 +1018,7 @@ export function AdminPage() {
                     }}
                     className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left whitespace-nowrap transition-colors ${
                       activeMod === mod.id
-                        ? 'bg-[#1877F2] text-white'
+                        ? 'bg-brand-solid text-white'
                         : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
                     }`}
                   >
@@ -1301,6 +1351,17 @@ export function AdminPage() {
               )}
 
               {activeMod === 'audit_logs' && <AdminAuditLogsSection auditLogs={auditLogs} />}
+              {activeMod === 'users' && pagingBar('members', 'users', 'members', users, setUsers)}
+              {activeMod === 'content' && pagingBar('posts', 'posts', 'posts', posts, setPosts)}
+              {activeMod === 'content' && pagingBar('reels', 'reels', 'reels', reels, setReels)}
+              {activeMod === 'content' && pagingBar('stories', 'stories', 'stories', stories, setStories)}
+              {activeMod === 'content' && pagingBar('comments', 'comments', 'comments', comments, setComments)}
+              {activeMod === 'ads' && pagingBar('campaigns', 'adCampaigns', 'ad campaigns', campaigns, setCampaigns)}
+              {activeMod === 'finance' && canPerformAdminAction(adminRole, 'manage_finance') && pagingBar('payout requests', 'payoutRequests', 'payout requests', payouts, setPayouts)}
+              {activeMod === 'monetization' && pagingBar('applications', 'creatorApplications', 'creator applications', applications, setApplications)}
+              {activeMod === 'reports' && pagingBar('reports', 'reports', 'reports', reports, setReports)}
+              {activeMod === 'audit_logs' && pagingBar('audit entries', 'auditLogs', 'audit entries', auditLogs, setAuditLogs)}
+
             </>
           )}
         </section>

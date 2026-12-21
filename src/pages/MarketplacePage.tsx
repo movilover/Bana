@@ -411,7 +411,7 @@ export function MarketplacePage() {
                   type="button"
                   disabled={stock <= 0}
                   onClick={() => handleAddToCart(item)}
-                  className="flex-1 h-8 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-40"
+                  className="flex-1 h-8 rounded-lg bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-40"
                 >
                   {stock > 0 ? 'Add to Cart' : 'Out of Stock'}
                 </button>
@@ -483,7 +483,7 @@ export function MarketplacePage() {
             <button
               type="button"
               onClick={() => openCreateModal()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold transition-colors"
             >
               <Plus className="w-4 h-4" /> Sell Item
             </button>
@@ -673,7 +673,7 @@ export function MarketplacePage() {
                   }}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-colors ${
                     categoryFilter === cat.name
-                      ? 'bg-brand text-white border-brand'
+                      ? 'bg-brand-solid text-white border-brand'
                       : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300'
                   }`}
                 >

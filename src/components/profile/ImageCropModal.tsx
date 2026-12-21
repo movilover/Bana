@@ -218,7 +218,7 @@ export function ImageCropModal({ file, shape, aspect, title, outputWidth, busy, 
 
           {busy && (
             <div className="h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden" role="progressbar" aria-valuenow={progress ?? 0}>
-              <div className="h-full bg-brand transition-all" style={{ width: `${progress ?? 5}%` }} />
+              <div className="h-full bg-brand-solid transition-all" style={{ width: `${progress ?? 5}%` }} />
             </div>
           )}
         </div>
@@ -231,7 +231,7 @@ export function ImageCropModal({ file, shape, aspect, title, outputWidth, busy, 
             type="button"
             onClick={save}
             disabled={!img || busy}
-            className="h-11 px-6 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+            className="h-11 px-6 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
           >
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}
             {busy ? 'Saving…' : 'Save'}

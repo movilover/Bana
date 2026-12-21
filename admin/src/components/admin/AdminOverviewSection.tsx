@@ -265,7 +265,7 @@ export function AdminOverviewSection({
                       <button
                         type="button"
                         onClick={() => onNavigateModule(q.mod)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1877F2] hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:underline"
                       >
                         Open <ArrowRight className="w-3 h-3" />
                       </button>
@@ -280,14 +280,14 @@ export function AdminOverviewSection({
         <AdminCard className="p-5 space-y-3">
           <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-3">
             <h3 className="font-display font-bold text-sm flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#1877F2]" />
+              <ShieldCheck className="w-4 h-4 text-brand" />
               Recent Admin & Security Events
             </h3>
             {canNavigate('audit_logs') && (
               <button
                 type="button"
                 onClick={() => onNavigateModule('audit_logs')}
-                className="text-[11px] font-semibold text-[#1877F2] hover:underline"
+                className="text-[11px] font-semibold text-brand hover:underline"
               >
                 View All Logs
               </button>

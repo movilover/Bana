@@ -22,7 +22,7 @@ export function VerifiedBadge({ size = 15 }: { size?: number }) {
       title="Verified BANA Account"
       role="img"
       aria-label="Verified account"
-      className="inline-flex items-center text-[#1877F2] dark:text-blue-400 shrink-0"
+      className="inline-flex items-center text-brand dark:text-blue-400 shrink-0"
     >
       <BadgeCheck style={{ width: size, height: size }} />
     </span>

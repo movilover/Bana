@@ -193,11 +193,24 @@ export function AdminPlatformSettingsSection({
                   disabled={!canEditPlatformSettings}
                   checked={Boolean((form as any)[item.key] !== false)}
                   onChange={(e) => setForm((f) => ({ ...f, [item.key]: e.target.checked }))}
-                  className="accent-[#1877F2]"
+                  className="accent-brand-solid"
                 />
               </label>
             ))}
           </div>
+          <label className="flex items-center justify-between p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-950 text-xs">
+            <span className="pr-2">
+              <span className="font-medium block">Enable Story Highlights (OFF by default)</span>
+              <span className="text-neutral-500">Turn on only after matching Firestore rules are deployed and tested.</span>
+            </span>
+            <input
+              type="checkbox"
+              disabled={!canEditPlatformSettings}
+              checked={(form as any).enableStoryHighlights === true}
+              onChange={(e) => setForm((f) => ({ ...f, enableStoryHighlights: e.target.checked }))}
+              className="accent-brand-solid"
+            />
+          </label>
         </div>
 
         {/* 3. Default Privacy & Notification Settings */}
@@ -237,7 +250,7 @@ export function AdminPlatformSettingsSection({
                 disabled={!canEditPlatformSettings}
                 checked={Boolean(form.defaultAccountPrivate)}
                 onChange={(e) => setForm((f) => ({ ...f, defaultAccountPrivate: e.target.checked }))}
-                className="accent-[#1877F2]"
+                className="accent-brand-solid"
               />
             </label>
             <label className="flex items-center justify-between p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-950">
@@ -247,7 +260,7 @@ export function AdminPlatformSettingsSection({
                 disabled={!canEditPlatformSettings}
                 checked={form.defaultPushNotifications !== false}
                 onChange={(e) => setForm((f) => ({ ...f, defaultPushNotifications: e.target.checked }))}
-                className="accent-[#1877F2]"
+                className="accent-brand-solid"
               />
             </label>
             <label className="flex items-center justify-between p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-950">
@@ -257,7 +270,7 @@ export function AdminPlatformSettingsSection({
                 disabled={!canEditPlatformSettings}
                 checked={form.defaultEmailNotifications !== false}
                 onChange={(e) => setForm((f) => ({ ...f, defaultEmailNotifications: e.target.checked }))}
-                className="accent-[#1877F2]"
+                className="accent-brand-solid"
               />
             </label>
           </div>
@@ -318,7 +331,7 @@ export function AdminPlatformSettingsSection({
                 disabled={!canEditPlatformSettings}
                 checked={mktPolicy.requireListingApproval}
                 onChange={(e) => setMktPolicy((m) => ({ ...m, requireListingApproval: e.target.checked }))}
-                className="accent-[#1877F2]"
+                className="accent-brand-solid"
               />
             </label>
           </div>
@@ -357,7 +370,7 @@ export function AdminPlatformSettingsSection({
                     disabled={!canEditPlatformSettings}
                     checked={Boolean(form.announcementEnabled)}
                     onChange={(e) => setForm((f) => ({ ...f, announcementEnabled: e.target.checked }))}
-                    className="accent-[#1877F2]"
+                    className="accent-brand-solid"
                   />
                   <span>Show Global Announcement Banner</span>
                 </label>
@@ -390,7 +403,7 @@ export function AdminPlatformSettingsSection({
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="px-5 py-2.5 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white text-xs font-semibold disabled:opacity-60"
+              className="px-5 py-2.5 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-60"
             >
               {saving ? 'Applying Settings...' : 'Save & Apply Live Settings'}
             </button>

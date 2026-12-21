@@ -149,7 +149,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                 className={({ isActive }) =>
                   `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
                     isActive
-                      ? 'bg-brand text-white shadow-sm'
+                      ? 'bg-brand-solid text-white shadow-sm'
                       : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                   }`
                 }
@@ -180,7 +180,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-brand text-white shadow-sm'
+                      ? 'bg-brand-solid text-white shadow-sm'
                       : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                   }`
                 }
@@ -200,7 +200,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-brand text-white shadow-sm'
+                    ? 'bg-brand-solid text-white shadow-sm'
                     : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                 }`
               }
@@ -241,7 +241,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               setCreateMode('text');
               setCreateOpen(true);
             }}
-            className="w-full h-11 rounded-xl bg-brand text-white font-display font-semibold text-sm flex items-center justify-center gap-2 hover:bg-brand-hover shadow-sm transition-colors"
+            className="w-full h-11 rounded-xl bg-brand-solid text-white font-display font-semibold text-sm flex items-center justify-center gap-2 hover:bg-brand-solid-hover shadow-sm transition-colors"
           >
             <Plus className="w-4 h-4" />
             Create
@@ -279,7 +279,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 lg:pl-[252px] flex flex-col min-h-dvh bg-[#F3F6FA] dark:bg-neutral-950">
+      <div className="flex-1 lg:pl-[252px] flex flex-col min-h-dvh bg-neutral-100 dark:bg-neutral-950">
         {/* Top Header (Hidden on immersive Reels mobile view) */}
         {!isReelsRoute && (
           <header className="sticky top-0 z-20 h-14 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800 px-4 lg:px-6 flex items-center justify-between gap-4">
@@ -309,7 +309,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 aria-label="Open global search"
-                className="sm:hidden h-9 w-9 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
+                className="sm:hidden h-9 w-9 rounded-full bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
               >
                 <Search className="w-[18px] h-[18px]" />
               </button>
@@ -324,11 +324,11 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                     }
                   }}
                   aria-label="Messenger"
-                  className="relative h-9 w-9 rounded-full bg-[#F3F6FA] dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
+                  className="relative h-9 w-9 rounded-full bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
                 >
                   <MessageSquare className="w-[18px] h-[18px]" />
                   {unreadMessages > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-brand text-white ring-2 ring-white dark:ring-neutral-950 text-[10px] font-bold leading-none flex items-center justify-center tabular-nums">
+                    <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-brand-solid text-white ring-2 ring-white dark:ring-neutral-950 text-[10px] font-bold leading-none flex items-center justify-center tabular-nums">
                       {unreadMessages > 99 ? '99+' : unreadMessages}
                     </span>
                   )}
@@ -351,7 +351,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                   className={`relative h-9 w-9 rounded-full flex items-center justify-center transition-colors ${
                     notifOpen
                       ? 'bg-brand/15 text-brand'
-                      : 'bg-[#F3F6FA] dark:bg-neutral-900 hover:bg-neutral-200/80 dark:hover:bg-neutral-800'
+                      : 'bg-neutral-100 dark:bg-neutral-900 hover:bg-neutral-200/80 dark:hover:bg-neutral-800'
                   }`}
                 >
                   <Bell className="w-[18px] h-[18px]" />
@@ -391,7 +391,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                 <button
                   type="button"
                   onClick={() => openAuthModal('Sign in to view your profile and interact on BANA.')}
-                  className="ml-1 px-3.5 py-1.5 rounded-xl bg-brand text-white text-xs font-semibold hover:bg-brand-hover transition-colors"
+                  className="ml-1 px-3.5 py-1.5 rounded-xl bg-brand-solid text-white text-xs font-semibold hover:bg-brand-solid-hover transition-colors"
                 >
                   Sign In
                 </button>
@@ -556,7 +556,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
           className={`mx-auto -mt-3 h-12 w-12 rounded-full flex items-center justify-center shadow-lg ring-4 ring-white dark:ring-neutral-950 active:scale-95 transition-transform ${
             location.pathname.startsWith('/messages')
               ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 shadow-black/20'
-              : 'bg-brand text-white shadow-brand/30'
+              : 'bg-brand-solid text-white shadow-brand/30'
           }`}
         >
           <Plus className="w-5 h-5" />

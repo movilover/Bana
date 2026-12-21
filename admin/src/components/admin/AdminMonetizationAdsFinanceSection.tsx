@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
+import { AdminMonetizationRulesPanel } from './AdminMonetizationRulesPanel';
+import { AdminRevenueSourcesPanel } from './AdminRevenueSourcesPanel';
 import { AdminAdProviderConfig } from '@/src/components/admin/AdminAdProviderConfig';
 import { Download, Plus, Trash2 } from 'lucide-react';
-import { addDoc, collection, deleteDoc, doc, increment, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, increment, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/src/firebase';
 import { invokeCloudFunction } from '@/src/lib/firebasePlan';
 import {
@@ -68,7 +70,8 @@ export function AdminMonetizationSection({
   onErrorAction,
   onAskConfirm,
 }: AdminMonetizationSectionProps) {
-  const [tab, setTab] = useState<'apps' | 'earnings' | 'policy'>('apps');
+  const [tab, setTab] = useState<'apps' | 'rules' | 'sources' | 'earnings' | 'policy'>('apps');
+  const [rulesPreviewUid, setRulesPreviewUid] = useState('');
   const [appFilter, setAppFilter] = useState('all');
   const [noteById, setNoteById] = useState<Record<string, string>>({});
   const [adjCreatorUid, setAdjCreatorUid] = useState('');
@@ -78,6 +81,7 @@ export function AdminMonetizationSection({
   const [adjReason, setAdjReason] = useState('');
 
   const [policyEnabled, setPolicyEnabled] = useState(monetizationPolicy.monetizationEnabled);
+  const [revenueShareOn, setRevenueShareOn] = useState(monetizationPolicy.revenueShareEnabled === true);
   const [creatorShare, setCreatorShare] = useState(String(monetizationPolicy.creatorSharePct));
   const [minFollowers, setMinFollowers] = useState(String(monetizationPolicy.minFollowers));
   const [qualViewSec, setQualViewSec] = useState(String(monetizationPolicy.qualifiedViewMinSeconds));
@@ -110,9 +114,11 @@ export function AdminMonetizationSection({
         onErrorAction(err.message || 'Review failed');
         return;
       }
+      // Spark/no-server path: one ATOMIC batch (all three documents or none). This changes status/role only - no money.
       const targetStatus = decision === 'restored' ? 'approved' : decision;
       const prevHist = Array.isArray(app.history) ? app.history : [];
-      await updateDoc(doc(db, 'creatorApplications', app.id), {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'creatorApplications', app.id), {
         status: targetStatus,
         adminNote: note,
         rejectionReason: decision === 'rejected' ? note || 'Policy requirements unmet' : '',
@@ -120,15 +126,21 @@ export function AdminMonetizationSection({
         history: [...prevHist, { status: decision, note, actorUid: currentUid, at: new Date().toISOString() }],
         updatedAt: serverTimestamp(),
       });
-      await updateDoc(doc(db, 'users', app.uid), {
+      batch.update(doc(db, 'users', app.uid), {
         isCreator: targetStatus === 'approved',
         updatedAt: serverTimestamp(),
       });
-      await setDoc(
+      batch.set(
         doc(db, 'creatorEligibility', app.uid),
         { uid: app.uid, monetizationStatus: targetStatus, checkedAt: serverTimestamp() },
         { merge: true }
       );
+      try {
+        await batch.commit();
+      } catch (batchErr: any) {
+        onErrorAction(batchErr?.message || 'Review could not be saved. Nothing was changed.');
+        return;
+      }
       await onWriteAudit(
         `monetization_${decision}`,
         'creatorApplication',
@@ -145,6 +157,8 @@ export function AdminMonetizationSection({
         {(
           [
             { id: 'apps', label: `Applications (${applications.length})` },
+            { id: 'rules', label: 'Eligibility Rules' },
+            { id: 'sources', label: 'Revenue Sources' },
             { id: 'earnings', label: `Creator Earnings Ledger (${earnings.length})` },
             { id: 'policy', label: `Policy & Change History (v${monetizationPolicy.policyVersion || 0})` },
           ] as const
@@ -155,7 +169,7 @@ export function AdminMonetizationSection({
             onClick={() => setTab(t.id)}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
               tab === t.id
-                ? 'bg-[#1877F2] text-white'
+                ? 'bg-brand-solid text-white'
                 : 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300'
             }`}
           >
@@ -170,7 +184,7 @@ export function AdminMonetizationSection({
             <div>
               <h2 className="font-display font-bold text-lg">Creator Monetization Applications ({applications.length})</h2>
               <p className="text-neutral-500">
-                Policy rule: Reaching 1,000+ followers grants eligibility to apply only — monetization never auto-activates without explicit review & approval here.
+                Meeting the requirements set under “Eligibility Rules” only allows a member to apply — monetization never auto-activates without explicit review & approval here.
               </p>
             </div>
             <select
@@ -197,7 +211,7 @@ export function AdminMonetizationSection({
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-sm">@{app.username}</span>
-                        <span className="font-mono text-neutral-500">{app.followerCountAtApply} followers</span>
+                        <span className="font-mono text-neutral-500" title="Number reported by the applicant's device at apply time. Use “Verify from records” for the real count.">{app.followerCountAtApply} followers (claimed)</span>
                         <AdminStateIndicator status={app.status || 'pending'} />
                       </div>
                       <p className="text-neutral-500">
@@ -205,6 +219,16 @@ export function AdminMonetizationSection({
                       </p>
                       {app.appealNote && <p className="text-amber-600 mt-1">Appeal: {app.appealNote}</p>}
                     </div>
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => { setRulesPreviewUid(app.uid || app.id); setTab('rules'); }}
+                      className="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 font-semibold"
+                    >
+                      Verify from records
+                    </button>
                   </div>
 
                   {canReviewApps && (
@@ -219,7 +243,10 @@ export function AdminMonetizationSection({
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
-                          onClick={() => handleDecision(app, app.status === 'suspended' ? 'restored' : 'approved')}
+                          onClick={() => {
+                            if (!(noteById[app.id] || '').trim()) { onErrorAction('Add a reviewer note (the reason) before approving or restoring.'); return; }
+                            void handleDecision(app, app.status === 'suspended' ? 'restored' : 'approved');
+                          }}
                           className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold"
                         >
                           {app.status === 'suspended' ? 'Restore' : 'Approve'}
@@ -255,6 +282,27 @@ export function AdminMonetizationSection({
         </AdminCard>
       )}
 
+      {tab === 'rules' && (
+        <AdminMonetizationRulesPanel
+          currentUid={currentUid}
+          canEdit={canManageFinance}
+          initialUid={rulesPreviewUid}
+          onWriteAudit={onWriteAudit}
+          onNotifyAction={onNotifyAction}
+          onErrorAction={onErrorAction}
+        />
+      )}
+
+      {tab === 'sources' && (
+        <AdminRevenueSourcesPanel
+          currentUid={currentUid}
+          canEdit={canManageFinance}
+          onWriteAudit={onWriteAudit}
+          onNotifyAction={onNotifyAction}
+          onErrorAction={onErrorAction}
+        />
+      )}
+
       {tab === 'earnings' && (
         <div className="space-y-4">
           {canManageFinance && (
@@ -280,36 +328,9 @@ export function AdminMonetizationSection({
                       onErrorAction(err.message || 'Failed to record adjustment');
                       return;
                     }
-                    const rounded = Number(amt.toFixed(2));
-                    const earnRef = await addDoc(collection(db, 'creatorEarnings'), {
-                      uid: adjCreatorUid.trim(),
-                      sourceType: adjType === 'adjustment' ? 'adjustment' : adjSource,
-                      amountUsd: rounded,
-                      status: adjType === 'adjustment' ? 'adjusted' : 'confirmed',
-                      period: new Date().toISOString().slice(0, 7),
-                      description: adjReason.trim(),
-                      adjustedBy: currentUid,
-                      createdAt: serverTimestamp(),
-                      updatedAt: serverTimestamp(),
-                    });
-                    await addDoc(collection(db, 'financialTransactions'), {
-                      uid: adjCreatorUid.trim(),
-                      txType: adjType === 'adjustment' ? 'earning_adjustment' : 'earning_confirmed',
-                      direction: rounded >= 0 ? 'credit' : 'debit',
-                      amountUsd: Math.abs(rounded),
-                      currency: 'USD',
-                      referenceType: 'creatorEarning',
-                      referenceId: earnRef.id,
-                      description: adjReason.trim(),
-                      actorUid: currentUid,
-                      createdAt: serverTimestamp(),
-                    });
-                    await onWriteAudit(
-                      `creator_earning_${adjType}`,
-                      'creatorEarning',
-                      earnRef.id,
-                      `Issued $${rounded.toFixed(2)} to ${adjCreatorUid.trim()}`
-                    );
+                    // MON-01: the browser never writes money. Without the server the action is refused.
+                    onErrorAction('Recording creator earnings requires the BANA server (Cloud Functions), which applies it atomically with ledger and audit records. Nothing was changed.');
+                    return;
                   }
                   setAdjAmountUsd('');
                   setAdjReason('');
@@ -371,7 +392,7 @@ export function AdminMonetizationSection({
                     placeholder="Mandatory audit reason..."
                     className="flex-1 h-9 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 px-3"
                   />
-                  <button type="submit" className="px-4 h-9 rounded-xl bg-[#1877F2] text-white font-semibold shrink-0">
+                  <button type="submit" className="px-4 h-9 rounded-xl bg-brand-solid text-white font-semibold shrink-0">
                     Post Ledger Entry
                   </button>
                 </div>
@@ -406,10 +427,23 @@ export function AdminMonetizationSection({
               type="checkbox"
               checked={policyEnabled}
               onChange={(e) => setPolicyEnabled(e.target.checked)}
-              className="accent-[#1877F2]"
+              className="accent-brand-solid"
             />
             <span>Enable Creator Monetization Program</span>
           </label>
+          <label className="flex items-center gap-2 font-semibold">
+            <input
+              type="checkbox"
+              checked={revenueShareOn}
+              onChange={(e) => setRevenueShareOn(e.target.checked)}
+              className="accent-brand-solid"
+            />
+            <span>Enable creator revenue share (OFF until you set a source and a percentage)</span>
+          </label>
+          <p className="text-neutral-500">
+            Requirements for applying are edited under <strong>Eligibility Rules</strong>. The follower minimum below is the legacy
+            setting and is used only until a rule set is published. Values you type are saved exactly as entered (0 is allowed).
+          </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block mb-1 font-medium">Creator Share (%)</label>
@@ -421,7 +455,7 @@ export function AdminMonetizationSection({
               />
             </div>
             <div>
-              <label className="block mb-1 font-medium">Min Followers to Apply</label>
+              <label className="block mb-1 font-medium">Min Followers (legacy)</label>
               <input
                 type="number"
                 value={minFollowers}
@@ -452,15 +486,15 @@ export function AdminMonetizationSection({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className="flex items-center gap-2 font-medium">
-              <input type="checkbox" checked={reqEmail} onChange={(e) => setReqEmail(e.target.checked)} className="accent-[#1877F2]" />
+              <input type="checkbox" checked={reqEmail} onChange={(e) => setReqEmail(e.target.checked)} className="accent-brand-solid" />
               Require verified email
             </label>
             <label className="flex items-center gap-2 font-medium">
-              <input type="checkbox" checked={reqOriginal} onChange={(e) => setReqOriginal(e.target.checked)} className="accent-[#1877F2]" />
+              <input type="checkbox" checked={reqOriginal} onChange={(e) => setReqOriginal(e.target.checked)} className="accent-brand-solid" />
               Require original-content attestation
             </label>
             <label className="flex items-center gap-2 font-medium">
-              <input type="checkbox" checked={reqAdult} onChange={(e) => setReqAdult(e.target.checked)} className="accent-[#1877F2]" />
+              <input type="checkbox" checked={reqAdult} onChange={(e) => setReqAdult(e.target.checked)} className="accent-brand-solid" />
               Require adult age (18+)
             </label>
           </div>
@@ -513,7 +547,17 @@ export function AdminMonetizationSection({
                 type="button"
                 disabled={savingPolicy}
                 onClick={async () => {
-                  const share = Math.min(95, Math.max(1, Number(creatorShare) || 55));
+                  const num = (t: string) => (t.trim() === '' ? NaN : Number(t));
+                  const share = num(creatorShare);
+                  const minF = num(minFollowers);
+                  const minPay = num(minWithdrawalUsd);
+                  const qv = num(qualViewSec);
+                  const cpm = num(adPoolCpm);
+                  if (!Number.isFinite(minF) || minF < 0 || !Number.isInteger(minF)) { onErrorAction('Min followers must be a whole number, 0 or more.'); return; }
+                  if (!Number.isFinite(minPay) || minPay < 0) { onErrorAction('Min payout must be a number, 0 or more (0 = payouts not configured).'); return; }
+                  if (!Number.isFinite(qv) || qv < 1) { onErrorAction('Qualified view seconds must be 1 or more.'); return; }
+                  if (!Number.isFinite(cpm) || cpm < 0) { onErrorAction('Ad pool CPM must be 0 or more.'); return; }
+                  if (revenueShareOn && !(Number.isFinite(share) && share > 0 && share <= 100)) { onErrorAction('Enter the creator share percentage (greater than 0, up to 100) or switch revenue share off.'); return; }
                   const csv = (t: string) => t.split(',').map((x) => x.trim()).filter(Boolean);
                   setSavingPolicy(true);
                   try {
@@ -524,17 +568,18 @@ export function AdminMonetizationSection({
                       before: monetizationPolicy as unknown as Record<string, any>,
                       next: {
                         monetizationEnabled: policyEnabled,
-                        creatorSharePct: share,
-                        platformSharePct: 100 - share,
-                        minFollowers: Math.max(100, Number(minFollowers) || 1000),
-                        minPayoutUsd: Math.max(1, Number(minWithdrawalUsd) || 10),
-                        qualifiedViewMinSeconds: Math.max(3, Number(qualViewSec) || 5),
-                        adPoolCpmUsd: Math.max(0, Number(adPoolCpm) || 0),
+                        revenueShareEnabled: revenueShareOn,
+                        creatorSharePct: revenueShareOn ? share : 0,
+                        platformSharePct: revenueShareOn ? 100 - share : 0,
+                        minFollowers: minF,
+                        minPayoutUsd: minPay,
+                        qualifiedViewMinSeconds: qv,
+                        adPoolCpmUsd: cpm,
                         requireEmailVerified: reqEmail,
                         requireOriginalContent: reqOriginal,
                         requireAdultAge: reqAdult,
                         eligibleRegions: csv(regionsText),
-                        payoutMethodsEnabled: csv(payoutMethodsText).map((x) => x.toLowerCase()),
+                        payoutMethodsEnabled: csv(payoutMethodsText),
                         policySummary: policySummary.trim(),
                         programTerms: programTerms.trim(),
                         contentRequirements: contentRequirements.trim(),
@@ -555,7 +600,7 @@ export function AdminMonetizationSection({
                     setSavingPolicy(false);
                   }
                 }}
-                className="px-4 h-9 rounded-xl bg-[#1877F2] text-white font-semibold disabled:opacity-50"
+                className="px-4 h-9 rounded-xl bg-brand-solid text-white font-semibold disabled:opacity-50"
               >
                 Save Monetization Policy
               </button>
@@ -671,7 +716,7 @@ export function AdminAdsSection({
             onClick={() => setSubTab(t.id)}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
               subTab === t.id
-                ? 'bg-[#1877F2] text-white'
+                ? 'bg-brand-solid text-white'
                 : 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300'
             }`}
           >
@@ -795,7 +840,7 @@ export function AdminAdsSection({
                       }}
                       className={`px-2.5 py-1 rounded-lg border capitalize ${
                         adv.status === st
-                          ? 'bg-[#1877F2] text-white border-[#1877F2]'
+                          ? 'bg-brand-solid text-white border-brand'
                           : 'border-neutral-200 dark:border-neutral-700'
                       }`}
                     >
@@ -895,7 +940,7 @@ export function AdminAdsSection({
               type="checkbox"
               checked={adSettings.adsEnabled}
               onChange={(e) => onSetAdSettings((s) => ({ ...s, adsEnabled: e.target.checked }))}
-              className="accent-[#1877F2]"
+              className="accent-brand-solid"
             />
             <span>Enable Sponsored Ad Delivery Across BANA</span>
           </label>
@@ -1060,7 +1105,7 @@ export function AdminAdsSection({
                 <label key={id} className="flex items-center gap-2">
                   <input
                     type="checkbox"
-                    className="accent-[#1877F2]"
+                    className="accent-brand-solid"
                     checked={(adSettings.enabledPlacements || []).includes(id)}
                     onChange={(e) =>
                       onSetAdSettings((st) => ({
@@ -1079,7 +1124,7 @@ export function AdminAdsSection({
           <label className="flex items-center gap-2 font-medium">
             <input
               type="checkbox"
-              className="accent-[#1877F2]"
+              className="accent-brand-solid"
               checked={adSettings.requireManualReview}
               onChange={(e) => onSetAdSettings((st) => ({ ...st, requireManualReview: e.target.checked }))}
             />
@@ -1129,7 +1174,7 @@ export function AdminAdsSection({
                     setSavingAdPolicy(false);
                   }
                 }}
-                className="px-4 h-9 rounded-xl bg-[#1877F2] text-white font-semibold disabled:opacity-50"
+                className="px-4 h-9 rounded-xl bg-brand-solid text-white font-semibold disabled:opacity-50"
               >
                 Save Ad Policy
               </button>
@@ -1281,7 +1326,7 @@ export function AdminFinanceSection({
             onClick={() => setTab(t.id)}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
               tab === t.id
-                ? 'bg-[#1877F2] text-white'
+                ? 'bg-brand-solid text-white'
                 : 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300'
             }`}
           >
@@ -1388,17 +1433,8 @@ export function AdminFinanceSection({
                           onErrorAction(fnErr?.message || 'The server rejected this action.');
                           return;
                         }
-                        await updateDoc(doc(db, 'payments', mp.id), {
-                          status: 'paid',
-                          providerVerified: true,
-                          reviewedBy: currentUid,
-                          updatedAt: serverTimestamp(),
-                        });
-                        await updateDoc(doc(db, 'orders', mp.orderId), {
-                          paymentStatus: 'paid',
-                          updatedAt: serverTimestamp(),
-                        }).catch(() => {});
-                        await onWriteAudit('verify_marketplace_payment', 'payments', mp.id, `Verified ${mp.orderId}`);
+                        onErrorAction('Verifying a payment requires the BANA server (Cloud Functions), which applies it atomically with ledger and audit records. Nothing was changed.');
+                        return;
                       }
                       onNotifyAction('Payment verified paid.');
                     }}
@@ -1426,17 +1462,7 @@ export function AdminFinanceSection({
                           } catch (fnErr: any) {
                             // Real backend rejections (permission, already-refunded, invalid state) must never be bypassed by a client write.
                             if (!isFunctionsFallbackError(fnErr)) throw fnErr;
-                            await updateDoc(doc(db, 'payments', mp.id), {
-                              status: 'refunded',
-                              reviewedBy: currentUid,
-                              updatedAt: serverTimestamp(),
-                            });
-                            await updateDoc(doc(db, 'orders', mp.orderId), {
-                              paymentStatus: 'refunded',
-                              status: 'refunded',
-                              updatedAt: serverTimestamp(),
-                            }).catch(() => {});
-                            await onWriteAudit('refund_marketplace_payment', 'payments', mp.id, `Refunded ${mp.orderId}`);
+                            throw new Error('Issuing a refund requires the BANA server (Cloud Functions), which applies it atomically with ledger and audit records. Nothing was changed.');
                           }
                           onNotifyAction('Payment refunded.');
                         },
@@ -1480,34 +1506,8 @@ export function AdminFinanceSection({
                           onErrorAction(fnErr?.message || 'The server rejected this action.');
                           return;
                         }
-                        await updateDoc(doc(db, 'adPayments', ap.id), {
-                          status: 'paid',
-                          providerVerified: true,
-                          reviewedBy: currentUid,
-                          updatedAt: serverTimestamp(),
-                        });
-                        await setDoc(
-                          doc(db, 'advertisers', ap.advertiserId),
-                          {
-                            walletBalanceUsd: increment(Number(ap.amountUsd || 0)),
-                            lifetimeDepositUsd: increment(Number(ap.amountUsd || 0)),
-                            updatedAt: serverTimestamp(),
-                          },
-                          { merge: true }
-                        );
-                        await addDoc(collection(db, 'financialTransactions'), {
-                          uid: ap.advertiserId,
-                          txType: 'ad_deposit',
-                          direction: 'credit',
-                          amountUsd: Number(ap.amountUsd || 0),
-                          currency: 'USD',
-                          referenceType: 'adPayment',
-                          referenceId: ap.id,
-                          description: `Verified ad deposit ($${Number(ap.amountUsd || 0).toFixed(2)})`,
-                          actorUid: currentUid,
-                          createdAt: serverTimestamp(),
-                        });
-                        await onWriteAudit('ad_payment_paid', 'adPayment', ap.id, `Credited $${ap.amountUsd}`);
+                        onErrorAction('Crediting an ad deposit requires the BANA server (Cloud Functions), which applies it atomically with ledger and audit records. Nothing was changed.');
+                        return;
                       }
                       onNotifyAction('Ad deposit verified & credited.');
                     }}
@@ -1547,7 +1547,7 @@ export function AdminFinanceSection({
                     <span className="font-semibold">
                       @{req.username} · {req.packageName}
                     </span>
-                    <span className="font-mono text-[#1877F2]">
+                    <span className="font-mono text-brand">
                       ৳{req.amountBdt} / ${req.amountUsd}
                     </span>
                     <AdminStateIndicator status={req.status || 'pending'} />
@@ -1657,7 +1657,7 @@ export function AdminFinanceSection({
               />
               <button
                 type="submit"
-                className="h-9 rounded-lg bg-[#1877F2] text-white font-semibold inline-flex items-center justify-center gap-1"
+                className="h-9 rounded-lg bg-brand-solid text-white font-semibold inline-flex items-center justify-center gap-1"
               >
                 <Plus className="w-3.5 h-3.5" /> Add
               </button>

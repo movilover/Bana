@@ -309,7 +309,7 @@ export function ProductDetailPage() {
           </p>
           <Link
             to="/market"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-solid text-white text-xs font-semibold"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Marketplace
           </Link>
@@ -501,7 +501,7 @@ export function ProductDetailPage() {
                     type="button"
                     disabled={!inStock}
                     onClick={() => addCurrentToCart(true)}
-                    className="h-11 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-40"
+                    className="h-11 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-40"
                   >
                     Buy Now
                   </button>
@@ -667,7 +667,7 @@ export function ProductDetailPage() {
                 <button
                   type="submit"
                   disabled={submittingReview}
-                  className="px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-brand-solid text-white text-xs font-semibold disabled:opacity-50"
                 >
                   {submittingReview ? 'Submitting...' : 'Publish Review'}
                 </button>
@@ -824,7 +824,7 @@ export function ProductDetailPage() {
               type="button"
               disabled={!inStock}
               onClick={() => addCurrentToCart(true)}
-              className="px-4 h-9 rounded-xl bg-brand text-white text-xs font-semibold disabled:opacity-40"
+              className="px-4 h-9 rounded-xl bg-brand-solid text-white text-xs font-semibold disabled:opacity-40"
             >
               Buy Now
             </button>

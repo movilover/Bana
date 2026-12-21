@@ -269,7 +269,7 @@ export function AdminReportsSection({
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[11px] uppercase font-bold text-[#1877F2]">
+                    <span className="font-mono text-[11px] uppercase font-bold text-brand">
                       {rep.targetType}
                     </span>
                     <span className="text-neutral-400">·</span>
@@ -298,7 +298,7 @@ export function AdminReportsSection({
                       <button
                         type="button"
                         onClick={() => setReviewReelId(rep.targetId)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#1877F2] text-white font-semibold"
+                        className="px-2.5 py-1.5 rounded-lg bg-brand-solid text-white font-semibold"
                       >
                         Review
                       </button>

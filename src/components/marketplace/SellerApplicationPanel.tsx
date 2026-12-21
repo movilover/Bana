@@ -102,7 +102,7 @@ export function SellerApplicationPanel({ profile, application, onSubmitted }: Pr
             <button
               type="button"
               onClick={() => setReapply(true)}
-              className="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold"
+              className="px-3 py-1.5 rounded-lg bg-brand-solid text-white text-xs font-semibold"
             >
               Edit &amp; re-apply
             </button>
@@ -174,7 +174,7 @@ export function SellerApplicationPanel({ profile, application, onSubmitted }: Pr
                     onClick={() => setCategories((cur) => (on ? cur.filter((x) => x !== name) : [...cur, name]))}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-medium border ${
                       on
-                        ? 'bg-brand border-brand text-white'
+                        ? 'bg-brand-solid border-brand text-white'
                         : 'border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300'
                     }`}
                   >
@@ -232,7 +232,7 @@ export function SellerApplicationPanel({ profile, application, onSubmitted }: Pr
           <button
             type="submit"
             disabled={busy || !accepted}
-            className="h-10 px-5 rounded-xl bg-brand text-white text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-2"
+            className="h-10 px-5 rounded-xl bg-brand-solid text-white text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-2"
           >
             {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             Submit application

@@ -250,7 +250,7 @@ export function AdvertisePage() {
           <button
             type="button"
             onClick={() => openAuthModal('Sign in to open BANA Advertisement Manager.')}
-            className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold"
+            className="px-5 py-2.5 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold"
           >
             Sign In
           </button>
@@ -561,7 +561,7 @@ export function AdvertisePage() {
             <button
               type="button"
               onClick={() => setActiveTab('create')}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold"
             >
               <Plus className="w-4 h-4" /> Create Campaign
             </button>
@@ -1014,7 +1014,7 @@ export function AdvertisePage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-50"
                 >
                   {submitting ? 'Submitting...' : 'Submit for Admin Approval'}
                 </button>
@@ -1146,7 +1146,7 @@ export function AdvertisePage() {
                             <button
                               type="button"
                               onClick={() => handleCampaignAction(c, 'pending_review')}
-                              className="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold"
+                              className="px-3 py-1.5 rounded-lg bg-brand-solid text-white text-xs font-semibold"
                             >
                               Submit for Review
                             </button>
@@ -1274,7 +1274,7 @@ export function AdvertisePage() {
                       </span>
                     </div>
                     <div className="h-2.5 w-full rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
-                      <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
+                      <div className="h-full bg-brand-solid" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
                 );
@@ -1300,7 +1300,7 @@ export function AdvertisePage() {
                         {day.impressions}
                       </span>
                       <div
-                        className="w-full max-w-[32px] rounded-t-md bg-brand"
+                        className="w-full max-w-[32px] rounded-t-md bg-brand-solid"
                         style={{ height: `${Math.max(8, Math.round((day.impressions / maxDailyImp) * 100))}%` }}
                       />
                       <span className="text-[10px] font-mono text-neutral-500">{day.date.slice(5)}</span>
@@ -1414,7 +1414,7 @@ export function AdvertisePage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full h-10 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-50"
+                className="w-full h-10 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-50"
               >
                 Submit Deposit for Finance Verification
               </button>

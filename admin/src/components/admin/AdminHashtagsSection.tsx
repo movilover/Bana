@@ -12,7 +12,7 @@ const SCAN_OPTIONS = [500, 1000, 2000, 5000];
 const EXCLUDED_STATUS = new Set(['draft', 'deleted', 'removed', 'rejected']);
 
 const box =
-  'rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-[#1877F2]';
+  'rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-brand';
 
 async function readCollection(name: string, max: number): Promise<any[]> {
   try {
@@ -165,7 +165,7 @@ export function AdminHashtagsSection() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display font-bold text-lg text-neutral-950 dark:text-white flex items-center gap-2">
-            <Hash className="w-5 h-5 text-[#1877F2]" /> Hashtags
+            <Hash className="w-5 h-5 text-brand" /> Hashtags
           </h2>
           <p className="text-xs text-neutral-500 mt-0.5">
             Every hashtag people use in posts and reels: how often, and who uses it. Drafts and removed content are not counted.
@@ -194,7 +194,7 @@ export function AdminHashtagsSection() {
             type="button"
             onClick={exportCsv}
             disabled={loading || rows.length === 0}
-            className="h-9 px-3 rounded-lg bg-[#1877F2] text-white text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="h-9 px-3 rounded-lg bg-brand-solid text-white text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <Download className="w-4 h-4" /> Export CSV
           </button>
@@ -216,7 +216,7 @@ export function AdminHashtagsSection() {
                 key={v}
                 type="button"
                 onClick={() => setView(v)}
-                className={`px-3 py-1.5 rounded-md font-medium ${view === v ? 'bg-[#1877F2] text-white' : 'text-neutral-600 dark:text-neutral-300'}`}
+                className={`px-3 py-1.5 rounded-md font-medium ${view === v ? 'bg-brand-solid text-white' : 'text-neutral-600 dark:text-neutral-300'}`}
               >
                 {v === 'tags' ? 'By hashtag' : 'By user'}
               </button>
@@ -268,7 +268,7 @@ export function AdminHashtagsSection() {
                         onClick={() => setOpenTag(open ? null : s.tag)}
                       >
                         <td className="py-2 pr-3 font-mono text-neutral-400">{(page - 1) * PAGE_SIZE + i + 1}</td>
-                        <td className="py-2 pr-3 font-semibold text-[#1877F2]">#{s.tag}</td>
+                        <td className="py-2 pr-3 font-semibold text-brand">#{s.tag}</td>
                         <td className="py-2 pr-3 text-right font-mono tabular-nums font-bold">{s.total}</td>
                         <td className="py-2 pr-3 text-right font-mono tabular-nums">{s.posts}</td>
                         <td className="py-2 pr-3 text-right font-mono tabular-nums">{s.reels}</td>
@@ -341,7 +341,7 @@ export function AdminHashtagsSection() {
                             <div className="flex flex-wrap gap-2">
                               {u.top.slice(0, 40).map((t) => (
                                 <span key={t.tag} className="inline-flex items-center gap-1 rounded-full border border-neutral-200 dark:border-neutral-700 px-2.5 py-1 text-xs">
-                                  <span className="font-semibold text-[#1877F2]">#{t.tag}</span>
+                                  <span className="font-semibold text-brand">#{t.tag}</span>
                                   <span className="font-mono tabular-nums text-neutral-500">{t.count}×</span>
                                 </span>
                               ))}

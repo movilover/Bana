@@ -40,23 +40,23 @@ export function groupNotifications(items: BanaNotification[], now = Date.now()) 
 }
 
 const BADGES: Record<string, { Icon: React.ComponentType<{ className?: string }>; bg: string }> = {
-  like: { Icon: Heart, bg: 'bg-[#F33E58]' },
-  comment: { Icon: MessageCircle, bg: 'bg-brand' },
-  reply: { Icon: MessageCircle, bg: 'bg-brand' },
-  follow: { Icon: UserPlus, bg: 'bg-[#31A24C]' },
-  follow_request: { Icon: UserPlus, bg: 'bg-[#31A24C]' },
-  friend_request: { Icon: UserPlus, bg: 'bg-[#31A24C]' },
-  follow_accepted: { Icon: UserCheck, bg: 'bg-brand' },
-  friend_accepted: { Icon: UserCheck, bg: 'bg-brand' },
-  verification: { Icon: ShieldCheck, bg: 'bg-brand' },
-  message: { Icon: MessageSquare, bg: 'bg-brand' },
-  call: { Icon: Phone, bg: 'bg-[#31A24C]' },
+  like: { Icon: Heart, bg: 'bg-danger' },
+  comment: { Icon: MessageCircle, bg: 'bg-brand-solid' },
+  reply: { Icon: MessageCircle, bg: 'bg-brand-solid' },
+  follow: { Icon: UserPlus, bg: 'bg-success' },
+  follow_request: { Icon: UserPlus, bg: 'bg-success' },
+  friend_request: { Icon: UserPlus, bg: 'bg-success' },
+  follow_accepted: { Icon: UserCheck, bg: 'bg-brand-solid' },
+  friend_accepted: { Icon: UserCheck, bg: 'bg-brand-solid' },
+  verification: { Icon: ShieldCheck, bg: 'bg-brand-solid' },
+  message: { Icon: MessageSquare, bg: 'bg-brand-solid' },
+  call: { Icon: Phone, bg: 'bg-success' },
   mention: { Icon: AtSign, bg: 'bg-amber-500' },
   community: { Icon: Users, bg: 'bg-violet-500' },
-  marketplace: { Icon: ShoppingBag, bg: 'bg-[#31A24C]' },
+  marketplace: { Icon: ShoppingBag, bg: 'bg-success' },
   monetization: { Icon: Sparkles, bg: 'bg-amber-500' },
   ad: { Icon: Sparkles, bg: 'bg-amber-500' },
-  post: { Icon: FileText, bg: 'bg-brand' },
+  post: { Icon: FileText, bg: 'bg-brand-solid' },
 };
 
 export function NotificationRow({
@@ -101,7 +101,7 @@ export function NotificationRow({
         </p>
         <p className={`text-xs mt-0.5 ${n.isRead ? 'text-neutral-500' : 'text-brand font-semibold'}`}>{formatRelativeTime(n.createdAt)}</p>
       </div>
-      {!n.isRead && <span aria-label="Unread" className="h-3 w-3 rounded-full bg-brand shrink-0" />}
+      {!n.isRead && <span aria-label="Unread" className="h-3 w-3 rounded-full bg-brand-solid shrink-0" />}
     </button>
   );
 }

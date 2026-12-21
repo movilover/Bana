@@ -718,7 +718,7 @@ export function CreateModal({
                 onClick={() => openFromChooser(c.id)}
                 className="group text-left rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 min-h-[110px] hover:border-brand hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors"
               >
-                <span className="h-10 w-10 rounded-xl bg-brand text-white flex items-center justify-center mb-3">
+                <span className="h-10 w-10 rounded-xl bg-brand-solid text-white flex items-center justify-center mb-3">
                   <Icon className="w-5 h-5" />
                 </span>
                 <span className="block text-sm font-bold text-neutral-950 dark:text-white">{c.label}</span>
@@ -887,7 +887,7 @@ export function CreateModal({
           type="button"
           onClick={() => setShowDrafts((s) => !s)}
           className={`${btnSecondary} !min-h-[40px] !px-3 !text-xs ${
-            showDrafts ? '!bg-brand !text-white !border-brand' : ''
+            showDrafts ? '!bg-brand-solid !text-white !border-brand' : ''
           }`}
         >
           <FolderOpen className="w-4 h-4" />

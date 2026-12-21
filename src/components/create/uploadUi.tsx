@@ -13,7 +13,7 @@ export const textareaCls =
   'w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3.5 py-3 text-sm text-neutral-950 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors resize-none';
 
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-brand text-white hover:bg-brand-hover text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+  'inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-brand-solid text-white hover:bg-brand-solid-hover text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
 
 export const btnSecondary =
   'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-900 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
@@ -64,7 +64,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(it.id)}
             className={`flex-1 inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
               active
-                ? 'bg-brand text-white shadow-sm'
+                ? 'bg-brand-solid text-white shadow-sm'
                 : 'text-neutral-600 dark:text-neutral-400 hover:text-brand'
             }`}
           >
@@ -98,7 +98,7 @@ export function Dropzone({
         compact ? 'py-8' : 'py-12'
       }`}
     >
-      <span className="h-12 w-12 rounded-full bg-brand text-white flex items-center justify-center mb-3">
+      <span className="h-12 w-12 rounded-full bg-brand-solid text-white flex items-center justify-center mb-3">
         <Upload className="w-5 h-5" />
       </span>
       <span className="text-sm font-semibold text-neutral-950 dark:text-white">{title}</span>
@@ -125,7 +125,7 @@ export function ProgressBar({ pct, label }: { pct: number; label: string }) {
         <span className="font-mono tabular-nums">{pct}%</span>
       </div>
       <div className="h-2 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
-        <div className="h-full bg-brand transition-all" style={{ width: `${pct}%` }} />
+        <div className="h-full bg-brand-solid transition-all" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -174,7 +174,7 @@ export function ModalShell({
                 <ArrowLeft className="w-6 h-6" />
               </button>
             )}
-            <div className="hidden sm:flex h-10 w-10 shrink-0 rounded-xl bg-brand text-white items-center justify-center">
+            <div className="hidden sm:flex h-10 w-10 shrink-0 rounded-xl bg-brand-solid text-white items-center justify-center">
               <Icon className="w-5 h-5" />
             </div>
             <div className="min-w-0">

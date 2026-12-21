@@ -3,6 +3,7 @@ import type { BackendConfig } from '../config.js';
 import type { BanaSignalingHub } from '../ws/signalingServer.js';
 import type { UsageAndLogStore } from '../services/usageAndLogs.js';
 import { isValidResourceId, sanitizeText } from '../middleware/validate.js';
+import { sanitizeRelayRequest } from '../services/relayGuard.js';
 
 export function createMessagesRouter(params: {
   config: BackendConfig;
@@ -13,15 +14,28 @@ export function createMessagesRouter(params: {
   const { config, hub, store } = params;
 
   router.post('/relay', async (req, res) => {
+    // SEC-02: fail closed. Without server-side conversation membership verification this endpoint could push attacker-chosen
+    // text to arbitrary users, so it is disabled unless the operator explicitly opts in (MESSAGE_RELAY_ENABLED=true).
+    if (!config.messageRelayEnabled) {
+      res.status(503).json({ error: 'Message relay is disabled until server-side conversation membership verification is configured.' });
+      return;
+    }
     const uid = req.principal!.uid;
     const body = req.body || {};
     const conversationId = String(body.conversationId || '');
-    const recipientIds: string[] = Array.isArray(body.recipientIds) ? body.recipientIds.map(String) : [];
+    // SEC-02 (partial): bounded, validated, de-duplicated recipients. Membership check is BLOCKED (see relayGuard.ts).
+    const { recipientIds, messageType } = sanitizeRelayRequest(body, uid);
     const text = sanitizeText(body.text, 4000);
-    const type = String(body.type || 'text');
+    const type = messageType;
 
     if (!isValidResourceId(conversationId)) {
       res.status(400).json({ error: 'Invalid conversationId.' });
+      return;
+    }
+
+    if (recipientIds.length === 0) {
+      // Not an error for callers: nothing to push (e.g. only self / invalid ids). Same response shape as before.
+      res.json({ relayed: false, deliveredSockets: 0, supabaseSynced: false });
       return;
     }
 

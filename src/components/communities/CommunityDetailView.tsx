@@ -483,7 +483,7 @@ export function CommunityDetailView({
                     ? 'border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200'
                     : myMemberRecord?.status === 'pending'
                     ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 border border-amber-200'
-                    : 'bg-brand hover:bg-brand-hover text-white'
+                    : 'bg-brand-solid hover:bg-brand-solid-hover text-white'
                 }`}
               >
                 {myMemberRecord?.status === 'active'
@@ -517,7 +517,7 @@ export function CommunityDetailView({
               onClick={() => setSubTab(t.id)}
               className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
                 subTab === t.id
-                  ? 'bg-brand text-white'
+                  ? 'bg-brand-solid text-white'
                   : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
               }`}
             >
@@ -551,7 +551,7 @@ export function CommunityDetailView({
               <button
                 type="button"
                 onClick={() => setEventOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand text-white text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-solid text-white text-xs font-semibold"
               >
                 <Plus className="w-4 h-4" /> Create Group Event
               </button>
@@ -648,7 +648,7 @@ export function CommunityDetailView({
                             className={`px-3 py-1 rounded-lg text-xs font-semibold ${
                               status === 'going'
                                 ? 'bg-emerald-600 text-white'
-                                : 'bg-brand text-white'
+                                : 'bg-brand-solid text-white'
                             }`}
                           >
                             {status === 'going' ? 'Going ✓' : 'Going'}
@@ -870,7 +870,7 @@ export function CommunityDetailView({
                     });
                     toast.success('Community settings updated.');
                   }}
-                  className="w-full h-9 rounded-xl bg-brand text-white font-semibold"
+                  className="w-full h-9 rounded-xl bg-brand-solid text-white font-semibold"
                 >
                   Save Group Settings
                 </button>
@@ -910,7 +910,7 @@ export function CommunityDetailView({
                       onClick={() => setPostKind(k.id as any)}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold ${
                         postKind === k.id
-                          ? 'bg-brand text-white'
+                          ? 'bg-brand-solid text-white'
                           : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300'
                       }`}
                     >
@@ -966,7 +966,7 @@ export function CommunityDetailView({
                   <button
                     type="submit"
                     disabled={posting}
-                    className="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-50"
                   >
                     {posting ? 'Publishing...' : 'Post to Group'}
                   </button>
@@ -1206,7 +1206,7 @@ export function CommunityDetailView({
                               <button
                                 type="button"
                                 onClick={() => handleAddComment(post.id)}
-                                className="px-3 h-9 rounded-xl bg-brand text-white text-xs font-semibold inline-flex items-center gap-1"
+                                className="px-3 h-9 rounded-xl bg-brand-solid text-white text-xs font-semibold inline-flex items-center gap-1"
                               >
                                 <Send className="w-3.5 h-3.5" />
                               </button>
@@ -1274,7 +1274,7 @@ export function CommunityDetailView({
                       });
                       toast.success(`Invitation sent to @${u.username}`);
                     }}
-                    className="px-3 py-1 rounded-lg bg-brand text-white font-semibold"
+                    className="px-3 py-1 rounded-lg bg-brand-solid text-white font-semibold"
                   >
                     Invite
                   </button>
@@ -1396,7 +1396,7 @@ export function CommunityDetailView({
             <button
               type="submit"
               disabled={savingEvent}
-              className="w-full h-10 rounded-xl bg-brand text-white text-xs font-semibold disabled:opacity-50"
+              className="w-full h-10 rounded-xl bg-brand-solid text-white text-xs font-semibold disabled:opacity-50"
             >
               {savingEvent ? 'Publishing...' : 'Publish Community Event'}
             </button>

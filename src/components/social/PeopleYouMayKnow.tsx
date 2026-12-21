@@ -194,7 +194,7 @@ export function PeopleYouMayKnow({
                     className={`w-full py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                       followState
                         ? 'bg-neutral-200 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300'
-                        : 'bg-brand hover:bg-brand-hover text-white'
+                        : 'bg-brand-solid hover:bg-brand-solid-hover text-white'
                     }`}
                   >
                     {followState === 'following' ? 'Following' : followState === 'requested' ? 'Requested' : 'Follow'}
@@ -288,7 +288,7 @@ export function PeopleYouMayKnow({
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
                       followState
                         ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300'
-                        : 'bg-brand hover:bg-brand-hover text-white'
+                        : 'bg-brand-solid hover:bg-brand-solid-hover text-white'
                     }`}
                   >
                     {followState === 'following' ? 'Following' : followState === 'requested' ? 'Requested' : 'Follow'}

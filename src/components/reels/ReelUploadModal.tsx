@@ -496,7 +496,7 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio, initialFil
       >
         <span
           className={`h-11 w-11 rounded-full flex items-center justify-center transition-colors ${
-            active ? 'bg-brand text-white' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-100'
+            active ? 'bg-brand-solid text-white' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-100'
           }`}
         >
           <Icon className="w-5 h-5" />
@@ -669,7 +669,7 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio, initialFil
                   type="button"
                   aria-label="Trim start"
                   {...dragHandle('start')}
-                  className="absolute inset-y-0 w-4 -ml-2 bg-brand rounded-md cursor-ew-resize touch-none flex items-center justify-center"
+                  className="absolute inset-y-0 w-4 -ml-2 bg-brand-solid rounded-md cursor-ew-resize touch-none flex items-center justify-center"
                   style={{ left: `${startPct}%` }}
                 >
                   <span className="h-5 w-0.5 rounded bg-white" />
@@ -678,7 +678,7 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio, initialFil
                   type="button"
                   aria-label="Trim end"
                   {...dragHandle('end')}
-                  className="absolute inset-y-0 w-4 -ml-2 bg-brand rounded-md cursor-ew-resize touch-none flex items-center justify-center"
+                  className="absolute inset-y-0 w-4 -ml-2 bg-brand-solid rounded-md cursor-ew-resize touch-none flex items-center justify-center"
                   style={{ left: `${endPct}%` }}
                 >
                   <span className="h-5 w-0.5 rounded bg-white" />

@@ -121,7 +121,7 @@ export function ProfileDropdown({
             aria-label="Dark Mode"
             aria-checked={isDark}
             onClick={() => handleThemeChange(isDark ? 'light' : 'dark')}
-            className={`ml-auto h-6 w-11 rounded-full p-0.5 transition-colors ${isDark ? 'bg-brand' : 'bg-neutral-300'}`}
+            className={`ml-auto h-6 w-11 rounded-full p-0.5 transition-colors ${isDark ? 'bg-brand-solid' : 'bg-neutral-300'}`}
           >
             <span className={`block h-5 w-5 rounded-full bg-white transition-transform ${isDark ? 'translate-x-5' : ''}`} />
           </button>

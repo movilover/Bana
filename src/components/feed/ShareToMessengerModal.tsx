@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { buildShareUrl } from '@/src/lib/shareUrl';
 import { X, Search, Send, Check, Repeat2, Link2, Share2 } from 'lucide-react';
 import {
   collection,
@@ -76,10 +77,16 @@ export function ShareToMessengerModal({
 
   if (!isOpen || !payload) return null;
 
-  const shareUrl = payload.targetType === 'story' ? `${window.location.origin}${import.meta.env.BASE_URL}discover?story=${payload.targetId}` :
-    payload.targetType === 'reel'
-      ? `${window.location.origin}/reels?reel=${encodeURIComponent(payload.targetId)}`
-      : `${window.location.origin}/profile/${payload.authorUsername}`;
+  const origin = window.location.origin;
+  const baseUrl = import.meta.env.BASE_URL;
+  const shareUrl =
+    payload.targetType === 'story'
+      ? buildShareUrl(origin, baseUrl, `/discover?story=${encodeURIComponent(payload.targetId)}`)
+      : payload.targetType === 'reel'
+        ? buildShareUrl(origin, baseUrl, `/reels?reel=${encodeURIComponent(payload.targetId)}`)
+        : payload.targetType === 'post'
+          ? buildShareUrl(origin, baseUrl, `/post/${encodeURIComponent(payload.targetId)}`)
+          : buildShareUrl(origin, baseUrl, `/profile/${encodeURIComponent(payload.authorUsername)}`);
 
   const filteredUsers = users.filter((u) => {
     if (!search.trim()) return true;
@@ -257,7 +264,7 @@ export function ShareToMessengerModal({
 
         <div className="p-4 space-y-3 border-b border-neutral-100 dark:border-neutral-800">
           {/* Preview snippet */}
-          <div className="rounded-xl bg-[#F3F6FA] dark:bg-neutral-900 p-3 text-xs space-y-1">
+          <div className="rounded-xl bg-neutral-100 dark:bg-neutral-900 p-3 text-xs space-y-1">
             <p className="font-semibold text-neutral-900 dark:text-neutral-100">
               {payload.authorName} <span className="text-neutral-500 font-normal">@{payload.authorUsername}</span>
             </p>
@@ -282,7 +289,7 @@ export function ShareToMessengerModal({
               className={`h-9 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
                 reposted
                   ? 'bg-emerald-600 text-white'
-                  : 'bg-brand hover:bg-brand-hover text-white'
+                  : 'bg-brand-solid hover:bg-brand-solid-hover text-white'
               }`}
             >
               {reposted ? <Check className="w-3.5 h-3.5" /> : <Repeat2 className="w-3.5 h-3.5" />}
@@ -317,7 +324,7 @@ export function ShareToMessengerModal({
               <button
                 type="button"
                 onClick={() => openAuthModal('Sign in to share directly in BANA Messenger.')}
-                className="px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-brand-solid text-white text-xs font-semibold"
               >
                 Sign In
               </button>
@@ -361,7 +368,7 @@ export function ShareToMessengerModal({
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 shrink-0 transition-colors ${
                         isSent
                           ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                          : 'bg-brand hover:bg-brand-hover text-white'
+                          : 'bg-brand-solid hover:bg-brand-solid-hover text-white'
                       }`}
                     >
                       {isSent ? (

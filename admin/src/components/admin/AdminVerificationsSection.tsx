@@ -152,7 +152,7 @@ export function AdminVerificationsSection({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display font-bold text-lg flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-[#1877F2]" />
+            <ShieldCheck className="w-5 h-5 text-brand" />
             Profile Verification Requests ({filtered.length} / {verificationRequests.length})
           </h2>
           <p className="text-xs text-neutral-500">
@@ -213,7 +213,7 @@ export function AdminVerificationsSection({
                     href={vr.documentUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-[#1877F2] font-semibold"
+                    className="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-brand font-semibold"
                   >
                     Inspect Proof ({vr.documentName || 'File'})
                   </a>
@@ -230,7 +230,7 @@ export function AdminVerificationsSection({
                       href={lnk}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[11px] text-[#1877F2] hover:underline font-mono"
+                      className="text-[11px] text-brand hover:underline font-mono"
                     >
                       {lnk}
                     </a>

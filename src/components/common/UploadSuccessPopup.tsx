@@ -106,7 +106,7 @@ export function UploadSuccessHost() {
             if (pathRef.current !== HOME) navigate(HOME);
             close();
           }}
-          className="mt-6 w-full h-12 rounded-2xl bg-brand hover:bg-brand-hover text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
+          className="mt-6 w-full h-12 rounded-2xl bg-brand-solid hover:bg-brand-solid-hover text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
         >
           Done
         </button>

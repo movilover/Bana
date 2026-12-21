@@ -50,6 +50,8 @@ import {
   submitCreatorApplication,
   submitCreatorPayoutRequest,
 } from '@/src/lib/monetization';
+import { collectCreatorMetrics, fetchRuleSet, type LoadedRuleSet, type MetricEvidence } from '@/src/lib/monetizationProgram';
+import { evaluateEligibility, type EligibilityEvaluation } from '@/src/lib/monetizationRules';
 import studioBanner from '@/src/assets/images/bana_studio_banner_1794590890306.jpg';
 
 type StudioTab =
@@ -88,6 +90,7 @@ export function CreatorStudioPage() {
   const [application, setApplication] = useState<CreatorApplication | null>(null);
   const [policy, setPolicy] = useState<MonetizationPolicy>(DEFAULT_MONETIZATION_POLICY);
   const [eligibility, setEligibility] = useState<CreatorEligibilityRecord | null>(null);
+  const [ruleView, setRuleView] = useState<{ loaded: LoadedRuleSet; evaluation: EligibilityEvaluation; evidence: MetricEvidence } | null>(null);
   const [events, setEvents] = useState<EarningEvent[]>([]);
   const [earnings, setEarnings] = useState<CreatorEarning[]>([]);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
@@ -179,6 +182,19 @@ export function CreatorStudioPage() {
         setPayoutAccount(ledger.payoutProfile.accountIdentifierMasked || '');
       }
 
+      // Phase 02: admin-configured rule set, evaluated from database records (preview; the admin re-checks at review time).
+      let ruleEvaluation: EligibilityEvaluation | null = null;
+      try {
+        const loadedRules = await fetchRuleSet();
+        const collected = await collectCreatorMetrics(firebaseUser.uid, profile);
+        const evaluation = evaluateEligibility(loadedRules.ruleSet, collected.metrics);
+        setRuleView({ loaded: loadedRules, evaluation, evidence: collected.evidence });
+        // Legacy policies without a published rule set keep their original behaviour.
+        ruleEvaluation = loadedRules.source === 'migrated_legacy' ? null : evaluation;
+      } catch {
+        setRuleView(null);
+      }
+
       const evalRec = await evaluateCreatorEligibilityClientOrServer({
         uid: firebaseUser.uid,
         profile,
@@ -188,6 +204,7 @@ export function CreatorStudioPage() {
         reelsCount: loadedReels.length,
         policy: loadedPolicy,
         application: latestApp,
+        ruleEvaluation,
       });
       setEligibility(evalRec);
     } catch (err) {
@@ -247,7 +264,7 @@ export function CreatorStudioPage() {
           <button
             type="button"
             onClick={() => openAuthModal('Sign in to open BANA Creator Studio.')}
-            className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold"
+            className="px-5 py-2.5 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold"
           >
             Sign In
           </button>
@@ -455,12 +472,34 @@ export function CreatorStudioPage() {
     }
   };
 
+  // Revenue share is shown ONLY when an admin has explicitly enabled it and set the percentages.
+  const shareConfigured = policy.revenueShareEnabled === true && Number(policy.creatorSharePct) > 0;
+  const shareLabel = shareConfigured ? `${policy.creatorSharePct}% Creator / ${policy.platformSharePct}% Platform` : null;
+
+  const ruleChecks =
+    ruleView && ruleView.loaded.source !== 'migrated_legacy'
+      ? ruleView.evaluation.criteria
+          .filter((c) => c.enabled)
+          .map((c) => ({
+            ok: c.result === 'pass',
+            label: c.label,
+            detail:
+              c.result === 'unknown'
+                ? 'Not available from verified records yet'
+                : typeof c.current === 'boolean'
+                  ? c.current ? 'Met' : 'Not met'
+                  : `${Number(c.current ?? 0).toLocaleString()} / ${Number(c.required).toLocaleString()}`,
+          }))
+      : null;
+
   const eligibilityChecks = [
+    ...(ruleChecks ?? [
     {
       ok: followers >= policy.minFollowers,
       label: `Minimum ${policy.minFollowers.toLocaleString()} genuine followers`,
       detail: `${followers.toLocaleString()} / ${policy.minFollowers.toLocaleString()}`,
     },
+    ]),
     {
       ok: Boolean(eligibility?.isAdult),
       label: '18+ Legal Age Requirement',
@@ -507,8 +546,8 @@ export function CreatorStudioPage() {
                   Creator Monetization & Analytics
                 </h1>
                 <p className="text-xs text-neutral-500 mt-1 max-w-2xl">
-                  Track qualified views, watch time, policy-governed revenue share ({policy.creatorSharePct}% Creator /{' '}
-                  {policy.platformSharePct}% Platform), eligibility review status, and verified payouts.
+                  Track qualified views, watch time, eligibility review status and verified payouts.
+                  {shareLabel ? ` Revenue share: ${shareLabel}.` : ' Creator revenue sharing is not enabled yet.'}
                 </p>
               </div>
               <button
@@ -685,7 +724,7 @@ export function CreatorStudioPage() {
                           {formatCompactNumber(val)}
                         </span>
                         <div
-                          className="w-full max-w-[36px] rounded-t-md bg-brand transition-all"
+                          className="w-full max-w-[36px] rounded-t-md bg-brand-solid transition-all"
                           style={{ height: `${pct}%` }}
                         />
                         <span className="text-[10px] text-neutral-500 truncate w-full text-center">
@@ -719,7 +758,7 @@ export function CreatorStudioPage() {
                 </div>
                 <div className="h-2.5 w-full rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
                   <div
-                    className="h-full bg-brand transition-all"
+                    className="h-full bg-brand-solid transition-all"
                     style={{ width: `${followerProgressPct}%` }}
                   />
                 </div>
@@ -761,8 +800,8 @@ export function CreatorStudioPage() {
                   Estimated vs Confirmed Earnings Accounting
                 </p>
                 <p className="mt-0.5">
-                  <strong>Estimated Earnings</strong> reflect provisional qualified-view signals computed under active
-                  ad-pool policy ({policy.creatorSharePct}% Creator / {policy.platformSharePct}% Platform) and are not
+                  <strong>Estimated Earnings</strong> reflect provisional qualified-view signals computed under the
+                  active ad-pool policy{shareLabel ? ` (${shareLabel})` : ' (revenue sharing is not enabled)'} and are not
                   withdrawable until reviewed. Only <strong>Confirmed</strong> and audited <strong>Adjusted</strong>{' '}
                   ledger credits entered into Creator Finance become part of your <strong>Available Balance</strong>.
                 </p>
@@ -963,11 +1002,35 @@ export function CreatorStudioPage() {
               <div>
                 <h2 className="font-display font-bold text-lg">Monetization Eligibility Verification</h2>
                 <p className="text-xs text-neutral-500 mt-1">
-                  Reaching {policy.minFollowers.toLocaleString()} followers unlocks the application form. Monetization
-                  is never activated automatically—every account undergoes policy, authenticity, and administrator verification.
+                  {ruleChecks
+                    ? 'Meeting the requirements below unlocks the application form.'
+                    : policy.minFollowers > 0
+                      ? `Reaching ${policy.minFollowers.toLocaleString()} followers unlocks the application form.`
+                      : 'Requirements have not been configured yet.'}{' '}
+                  Monetization is never activated automatically—every account undergoes policy, authenticity, and administrator verification.
                 </p>
               </div>
 
+              {ruleView && ruleChecks && (
+                <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 p-3 text-xs space-y-1" data-testid="rule-summary">
+                  <p className="font-semibold">
+                    {ruleView.evaluation.status === 'eligible' && 'All requirements are currently met.'}
+                    {ruleView.evaluation.status === 'not_eligible' && 'Some requirements are not met yet.'}
+                    {ruleView.evaluation.status === 'unknown' && 'Some requirements could not be checked yet.'}
+                    {ruleView.evaluation.status === 'program_off' && 'The monetization program is currently switched off.'}
+                    {ruleView.evaluation.status === 'no_criteria' && 'No requirements are active yet.'}
+                  </p>
+                  <p className="text-neutral-500">Rule: {ruleView.evaluation.logic} · policy v{ruleView.evaluation.ruleSetVersion}</p>
+                  <p className="text-neutral-500">
+                    Counted from database records on {new Date(ruleView.evidence.collectedAt).toLocaleString()}. This is a preview;
+                    administrators re-verify from records when reviewing an application.
+                  </p>
+                  {ruleView.loaded.source === 'unavailable' && (
+                    <p className="text-red-600">The program settings could not be loaded, so monetization is treated as unavailable right now.</p>
+                  )}
+                </div>
+              )}
+              {!ruleChecks && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-mono tabular-nums">
                   <span>Follower Threshold Progress</span>
@@ -976,9 +1039,10 @@ export function CreatorStudioPage() {
                   </span>
                 </div>
                 <div className="h-2.5 w-full rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
-                  <div className="h-full bg-brand" style={{ width: `${followerProgressPct}%` }} />
+                  <div className="h-full bg-brand-solid" style={{ width: `${followerProgressPct}%` }} />
                 </div>
               </div>
+              )}
 
               <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
                 {eligibilityChecks.map((check) => (
@@ -1007,8 +1071,7 @@ export function CreatorStudioPage() {
                     <Award className="w-4 h-4" /> Monetization Active
                   </p>
                   <p>
-                    Your creator account has been approved by BANA Administration. You are earning under the{' '}
-                    {policy.creatorSharePct}% / {policy.platformSharePct}% policy share.
+                    Your creator account has been approved by BANA Administration. {shareLabel ? `Revenue share policy: ${shareLabel}.` : 'Revenue sharing has not been enabled by BANA yet, so no earnings are being generated.'}
                   </p>
                 </div>
               ) : application && application.status !== 'rejected' ? (
@@ -1024,7 +1087,7 @@ export function CreatorStudioPage() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('applications')}
-                    className="px-3.5 py-2 rounded-xl bg-brand text-white font-semibold text-xs"
+                    className="px-3.5 py-2 rounded-xl bg-brand-solid text-white font-semibold text-xs"
                   >
                     Open Applications Tab
                   </button>
@@ -1089,7 +1152,7 @@ export function CreatorStudioPage() {
                   <button
                     type="submit"
                     disabled={!eligibility?.eligibleToApply || submitting}
-                    className="w-full h-10 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-45"
+                    className="w-full h-10 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-45"
                   >
                     {submitting
                       ? 'Submitting Application...'
@@ -1117,7 +1180,7 @@ export function CreatorStudioPage() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('eligibility')}
-                  className="px-3.5 py-2 rounded-xl bg-brand text-white text-xs font-semibold"
+                  className="px-3.5 py-2 rounded-xl bg-brand-solid text-white text-xs font-semibold"
                 >
                   Check Eligibility & Apply
                 </button>
@@ -1179,7 +1242,7 @@ export function CreatorStudioPage() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold disabled:opacity-50"
+                      className="px-4 py-2 rounded-xl bg-brand-solid text-white text-xs font-semibold disabled:opacity-50"
                     >
                       {submitting
                         ? 'Sending...'
@@ -1331,9 +1394,10 @@ export function CreatorStudioPage() {
                   </div>
                   <button
                     type="button"
-                    disabled={!profile.isCreator || summary.availableBalanceUsd < policy.minPayoutUsd}
+                    disabled={!profile.isCreator || !(policy.minPayoutUsd > 0) || policy.payoutMethodsEnabled.length === 0 || summary.availableBalanceUsd < policy.minPayoutUsd}
+                    title={!(policy.minPayoutUsd > 0) || policy.payoutMethodsEnabled.length === 0 ? 'Withdrawals have not been enabled by BANA administrators yet.' : undefined}
                     onClick={() => setPayoutOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-45"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-45"
                   >
                     <Wallet className="w-3.5 h-3.5" /> Request Payout
                   </button>
@@ -1447,7 +1511,7 @@ export function CreatorStudioPage() {
                 },
                 {
                   title: '3. Policy-Governed Revenue Share',
-                  body: `Current active revenue split is ${policy.creatorSharePct}% Creator / ${policy.platformSharePct}% Platform under monetization policy '${policy.id}'. Payout threshold is $${policy.minPayoutUsd.toFixed(2)}.`,
+                  body: shareLabel ? `Current active revenue split is ${shareLabel} under monetization policy '${policy.id}'.${policy.minPayoutUsd > 0 ? ` Payout threshold is $${policy.minPayoutUsd.toFixed(2)}.` : ''}` : 'Creator revenue sharing is not enabled. No earnings are generated until BANA administrators configure a revenue source, percentage and payout policy.',
                 },
                 {
                   title: '4. Payout Security & Review',
@@ -1528,7 +1592,7 @@ export function CreatorStudioPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-50"
               >
                 {submitting ? 'Submitting...' : 'Submit Payout Request'}
               </button>

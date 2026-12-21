@@ -1,0 +1,2545 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // Core Security Primitives
+    // =========================================================
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isAccountStandingActive() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountStatus', 'active') == 'active';
+    }
+    function isMessagingAllowed() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('messagingRestricted', false) != true;
+    }
+    function isVerified() {
+      return isSignedIn()
+        && (
+          request.auth.token.email_verified == true ||
+          request.auth.token.firebase.sign_in_provider == 'google.com'
+        )
+        && isAccountStandingActive();
+    }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+    function pairBlocked(a, b) {
+      return exists(/databases/$(database)/documents/userBlocks/$(a + '_' + b))
+        || exists(/databases/$(database)/documents/userBlocks/$(b + '_' + a));
+    }
+    function friendshipPairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function areFriends(a, b) {
+      return exists(/databases/$(database)/documents/friendships/$(friendshipPairId(a, b)));
+    }
+    function canViewByVisibility(data) {
+      return data.visibility == 'public'
+        || (isSignedIn() && data.authorId == request.auth.uid)
+        || (isSignedIn() && data.visibility == 'followers'
+            && !pairBlocked(request.auth.uid, data.authorId)
+            && exists(/databases/$(database)/documents/userFollows/$(request.auth.uid + '_' + data.authorId)))
+        || (isSignedIn() && data.visibility == 'friends'
+            && !pairBlocked(request.auth.uid, data.authorId)
+            && areFriends(request.auth.uid, data.authorId));
+    }
+    // Story Highlights audience (owner field is `ownerId`). Stored `visibility` is SERVER-computed (see onHighlightWritten);
+    // clients may only ever write 'only_me', so a client can never publish a Highlight more widely than its stories allow.
+    function canViewHighlight(data) {
+      return (isSignedIn() && data.ownerId == request.auth.uid)
+        || (data.visibility == 'public' && !(isSignedIn() && pairBlocked(request.auth.uid, data.ownerId)))
+        || (isSignedIn() && data.visibility == 'followers'
+            && !pairBlocked(request.auth.uid, data.ownerId)
+            && (areFriends(request.auth.uid, data.ownerId)
+                || exists(/databases/$(database)/documents/userFollows/$(request.auth.uid + '_' + data.ownerId))))
+        || (isSignedIn() && data.visibility == 'friends'
+            && !pairBlocked(request.auth.uid, data.ownerId)
+            && areFriends(request.auth.uid, data.ownerId));
+    }
+    function isValidId(id) { return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-:.]+$'); }
+    function isValidString(val, min, max) { return val is string && val.size() >= min && val.size() <= max; }
+
+    // SECURITY (H3): the bootstrap Super Admin e-mail can be switched off once real adminRoles exist.
+    // To retire it: create adminRoles/<your uid> with role 'super_admin' FIRST, then create
+    // adminBootstrap/state with { disabled: true }. Until that doc exists the bootstrap stays active.
+    function bootstrapEnabled() {
+      return !(exists(/databases/$(database)/documents/adminBootstrap/state)
+        && get(/databases/$(database)/documents/adminBootstrap/state).data.get('disabled', false) == true);
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'omor.faruk.sojol.2@gmail.com'
+        && bootstrapEnabled();
+    }
+
+    function hasAdminClaim() {
+      return isSignedIn()
+        && request.auth.token.adminRole is string
+        && request.auth.token.adminRole in [
+          'super_admin', 'admin', 'moderator', 'support_staff',
+          'finance_manager', 'ad_manager', 'content_manager', 'support_manager'
+        ];
+    }
+
+    function hasAdminDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/adminRoles/$(request.auth.uid));
+    }
+
+    function getAdminDocRole() {
+      return get(/databases/$(database)/documents/adminRoles/$(request.auth.uid)).data.role;
+    }
+
+    function hasRole(roleName) {
+      return (hasAdminClaim() && request.auth.token.adminRole == roleName)
+        || (hasAdminDoc() && getAdminDocRole() == roleName);
+    }
+
+    function isAdmin() {
+      return isBootstrappedSuperAdmin() || hasAdminClaim() || hasAdminDoc();
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() || hasRole('super_admin');
+    }
+
+    function isFullAdmin() {
+      return isSuperAdmin() || hasRole('admin');
+    }
+
+    function isFinanceAdmin() {
+      return isSuperAdmin() || hasRole('finance_manager');
+    }
+
+    function isAdAdmin() {
+      return isFullAdmin() || hasRole('ad_manager') || hasRole('content_manager');
+    }
+
+    function isSupportAdmin() {
+      return isFullAdmin() || hasRole('moderator') || hasRole('support_staff') || hasRole('support_manager');
+    }
+
+    function isModAdmin() {
+      return isFullAdmin() || hasRole('moderator') || hasRole('content_manager') || hasRole('support_manager');
+    }
+
+    // Prompt 09: field-scoped staff writes on public user profiles.
+    // Each staff family may touch ONLY the fields its job requires (no blanket profile edits).
+    function canManageUserStanding() {
+      return isFullAdmin() || hasRole('moderator');
+    }
+    function canReviewVerification() {
+      return isFullAdmin() || hasRole('moderator') || hasRole('support_staff') || hasRole('support_manager');
+    }
+    // Paid Profile Verification: payment review/approval is limited to full admins and finance staff.
+    // Moderators / support staff can still use the older document-review flow but cannot approve payments.
+    function canManagePaidVerification() {
+      return isFullAdmin() || isFinanceAdmin();
+    }
+    function auditPath(id) {
+      return /databases/$(database)/documents/auditLogs/$(id);
+    }
+    // REMEDIATION (E): every paid-verification transition must carry its own audit record in the SAME commit.
+    // Audit doc id is deterministic (<applicationId>_<status>); each status is entered at most once per application.
+    function pvAuditPath(appId, status) {
+      return auditPath(appId + '_' + status);
+    }
+    function pvAuditAction(status) {
+      return status == 'under_review' ? 'paid_verification_review_started'
+        : status == 'verified' ? 'paid_verification_approved'
+        : status == 'rejected' ? 'paid_verification_rejected'
+        : 'paid_verification_revoked';
+    }
+    function pvAuditOk(appId, status) {
+      return existsAfter(pvAuditPath(appId, status))
+        && !exists(pvAuditPath(appId, status))
+        && getAfter(pvAuditPath(appId, status)).data.actorUid == request.auth.uid
+        && getAfter(pvAuditPath(appId, status)).data.targetType == 'paidVerificationApplication'
+        && getAfter(pvAuditPath(appId, status)).data.targetId == appId
+        && getAfter(pvAuditPath(appId, status)).data.action == pvAuditAction(status)
+        && getAfter(pvAuditPath(appId, status)).data.createdAt == request.time;
+    }
+    function pvStatusPath(uid) {
+      return /databases/$(database)/documents/verificationStatus/$(uid);
+    }
+    function pvConfig() {
+      return get(/databases/$(database)/documents/verificationConfig/settings).data;
+    }
+    // Friend Suggestions: admin config validation + aggregate stat counters (no per-user data is ever stored).
+    function fsWeightOk(d, k) {
+      return d.weights.get(k, 0) is int && d.weights.get(k, 0) >= 0 && d.weights.get(k, 0) <= 100;
+    }
+    function fsCfgValid(d) {
+      return d.keys().hasOnly(['enabled', 'feedEnabled', 'feedFirstAfter', 'feedEveryN', 'cardsPerSlot', 'maxSlots', 'cacheTtlMinutes', 'maxFriendsSampled', 'maxCandidates', 'weights', 'signals', 'updatedBy', 'updatedAt'])
+        && d.enabled is bool && d.feedEnabled is bool
+        && d.feedFirstAfter is int && d.feedFirstAfter >= 1 && d.feedFirstAfter <= 50
+        && d.feedEveryN is int && d.feedEveryN >= 3 && d.feedEveryN <= 100
+        && d.cardsPerSlot is int && d.cardsPerSlot >= 2 && d.cardsPerSlot <= 12
+        && d.maxSlots is int && d.maxSlots >= 0 && d.maxSlots <= 10
+        && d.cacheTtlMinutes is int && d.cacheTtlMinutes >= 1 && d.cacheTtlMinutes <= 240
+        && d.maxFriendsSampled is int && d.maxFriendsSampled >= 1 && d.maxFriendsSampled <= 20
+        && d.maxCandidates is int && d.maxCandidates >= 10 && d.maxCandidates <= 120
+        && d.weights is map && d.weights.keys().hasOnly(['mutualFriends', 'sharedCommunities', 'sharedInterests', 'sameLocation', 'followsYou', 'recentlyJoined', 'verified', 'popularity'])
+        && fsWeightOk(d, 'mutualFriends')
+        && fsWeightOk(d, 'sharedCommunities')
+        && fsWeightOk(d, 'sharedInterests')
+        && fsWeightOk(d, 'sameLocation')
+        && fsWeightOk(d, 'followsYou')
+        && fsWeightOk(d, 'recentlyJoined')
+        && fsWeightOk(d, 'verified')
+        && fsWeightOk(d, 'popularity')
+        && d.signals is map && d.signals.keys().hasOnly(['mutualFriends', 'sharedCommunities', 'sharedInterests', 'sameLocation', 'followsYou', 'recentlyJoined', 'verified', 'popularity'])
+        && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+    }
+    // REMEDIATION (F): stats are PER-USER docs (id = <yyyymmdd>_<uid>). A user can only write their own doc, every counter has an
+    // absolute daily cap and a per-write delta cap, so one account cannot move aggregates unboundedly or touch anybody else's data.
+    // The numbers are still client-reported => approximate, never authoritative business metrics.
+    function fsStatShape(d) {
+      return d.keys().hasOnly(['uid', 'day', 'impressions', 'requestsSent', 'dismissals', 'errors', 'emptyResults', 'runs', 'cacheHits', 'totalLatencyMs', 'candidatesEvaluated', 'lastError', 'updatedAt'])
+        && d.uid == request.auth.uid
+        && d.day is string && d.day.matches('^[0-9]{8}$')
+        && d.get('lastError', '') is string && d.get('lastError', '').size() <= 200
+        && d.updatedAt == request.time;
+    }
+    function fsStatBound(k, cap) {
+      return incoming().get(k, 0) is int && incoming().get(k, 0) >= 0 && incoming().get(k, 0) <= cap;
+    }
+    function fsStatAllBounded() {
+      return fsStatBound('impressions', 5000) && fsStatBound('requestsSent', 5000) && fsStatBound('dismissals', 5000)
+        && fsStatBound('errors', 5000) && fsStatBound('emptyResults', 5000) && fsStatBound('runs', 5000)
+        && fsStatBound('cacheHits', 5000) && fsStatBound('totalLatencyMs', 3600000) && fsStatBound('candidatesEvaluated', 50000);
+    }
+    function fsStatDeltaOk(k, maxDelta) {
+      return incoming().get(k, 0) - existing().get(k, 0) >= 0
+        && incoming().get(k, 0) - existing().get(k, 0) <= maxDelta;
+    }
+    // Smart Video Distribution — admin config validation (bounds mirror INT_BOUNDS in videoDistributionCore.ts; a test checks parity).
+    function vdI(d, k, lo, hi) {
+      return d.get(k, lo) is int && d.get(k, lo) >= lo && d.get(k, lo) <= hi;
+    }
+    function vdW(d, k) {
+      return d.weights.get(k, 0) is int && d.weights.get(k, 0) >= 0 && d.weights.get(k, 0) <= 100;
+    }
+    function vdCfgValid(d) {
+      return d.keys().hasOnly(['validMinWatchMs', 'validMinPercent', 'completionPercent', 'skipMs', 'stage1Audience', 'stage2Audience', 'stage3Audience', 'audienceSampleRate', 'stageMinRelevance', 'evalMinValidViews', 'evalWindowHours', 'minAvgWatchPercent', 'minCompletionPercent', 'minEngagementPercent', 'maxSkipPercent', 'maxNegativePercent', 'reportsToRestrict', 'minDurationSec', 'newCreatorMaxFollowers', 'newCreatorSlotPercent', 'maxPerCreatorPerPage', 'freshnessHalfLifeHours', 'priorStrength', 'recentPoolSize', 'topPoolSize', 'feedCacheMinutes', 'enabled', 'progressiveEnabled', 'requireProcessingReady', 'newCreatorEnabled', 'weights', 'updatedBy', 'updatedAt'])
+        && vdI(d, 'validMinWatchMs', 500, 30000)
+        && vdI(d, 'validMinPercent', 10, 100)
+        && vdI(d, 'completionPercent', 50, 100)
+        && vdI(d, 'skipMs', 200, 10000)
+        && vdI(d, 'stage1Audience', 5, 10000)
+        && vdI(d, 'stage2Audience', 10, 100000)
+        && vdI(d, 'stage3Audience', 50, 1000000)
+        && vdI(d, 'audienceSampleRate', 1, 100)
+        && vdI(d, 'stageMinRelevance', 0, 100)
+        && vdI(d, 'evalMinValidViews', 3, 5000)
+        && vdI(d, 'evalWindowHours', 1, 720)
+        && vdI(d, 'minAvgWatchPercent', 0, 100)
+        && vdI(d, 'minCompletionPercent', 0, 100)
+        && vdI(d, 'minEngagementPercent', 0, 100)
+        && vdI(d, 'maxSkipPercent', 0, 100)
+        && vdI(d, 'maxNegativePercent', 0, 100)
+        && vdI(d, 'reportsToRestrict', 1, 50)
+        && vdI(d, 'minDurationSec', 0, 600)
+        && vdI(d, 'newCreatorMaxFollowers', 0, 1000000)
+        && vdI(d, 'newCreatorSlotPercent', 0, 50)
+        && vdI(d, 'maxPerCreatorPerPage', 1, 10)
+        && vdI(d, 'freshnessHalfLifeHours', 1, 720)
+        && vdI(d, 'priorStrength', 1, 200)
+        && vdI(d, 'recentPoolSize', 10, 100)
+        && vdI(d, 'topPoolSize', 0, 60)
+        && vdI(d, 'feedCacheMinutes', 1, 60)
+        && d.get('enabled', true) is bool
+        && d.get('progressiveEnabled', true) is bool
+        && d.get('requireProcessingReady', true) is bool
+        && d.get('newCreatorEnabled', true) is bool
+        && d.weights is map && d.weights.keys().hasOnly(['relevance', 'watchTime', 'completion', 'rewatch', 'engagement', 'freshness', 'following', 'skipPenalty', 'negativePenalty', 'reportPenalty'])
+        && vdW(d, 'relevance')
+        && vdW(d, 'watchTime')
+        && vdW(d, 'completion')
+        && vdW(d, 'rewatch')
+        && vdW(d, 'engagement')
+        && vdW(d, 'freshness')
+        && vdW(d, 'following')
+        && vdW(d, 'skipPenalty')
+        && vdW(d, 'negativePenalty')
+        && vdW(d, 'reportPenalty')
+        && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+    }
+    // Smart Video Distribution — event / stats validation. Derived flags are RE-COMPUTED here so a client cannot assert them.
+    function vdDay() {
+      return string(request.time.year()) + '-' + string(request.time.month()) + '-' + string(request.time.day());
+    }
+    function vdN(k, def) {
+      return exists(/databases/$(database)/documents/videoDistributionConfig/settings)
+        ? get(/databases/$(database)/documents/videoDistributionConfig/settings).data.get(k, def) : def;
+    }
+    function vdContent(type, id) {
+      return get(/databases/$(database)/documents/$(type == 'reel' ? 'reels' : 'posts')/$(id)).data;
+    }
+    // REMEDIATION (B): true parent duration in whole seconds (reels: durationSeconds, video posts: videoDurationSeconds); 0 = legacy/unknown.
+    function vdParentSec(type, id) {
+      return type == 'reel'
+        ? vdContent(type, id).get('durationSeconds', 0)
+        : vdContent(type, id).get('videoDurationSeconds', 0);
+    }
+    // When the parent stores its real duration, the submitted durationMs must match it (stored seconds are rounded, so +/-1.5s).
+    // NOTE: this validates the DURATION only. Rules cannot prove actual watch time: watchMs stays client-reported/approximate.
+    function vdDurationMatchesParent(type, id, durationMs) {
+      return !(vdParentSec(type, id) is number) || vdParentSec(type, id) <= 0
+        || (durationMs >= vdParentSec(type, id) * 1000 - 1500 && durationMs <= vdParentSec(type, id) * 1000 + 1500);
+    }
+    function vdKey(type, id) {
+      return type == 'reel' ? id : 'post_' + id;
+    }
+    function vdEventOk(viewId) {
+      return incoming().keys().hasOnly(['reelId', 'contentType', 'contentId', 'viewerId', 'authorId', 'watchMs', 'durationMs', 'valid', 'completed', 'skipped', 'rewatched', 'createdAt'])
+        && incoming().viewerId == request.auth.uid
+        && incoming().contentType in ['reel', 'post']
+        && isValidId(incoming().contentId)
+        && incoming().reelId == vdKey(incoming().contentType, incoming().contentId)
+        && viewId == incoming().reelId + '_' + request.auth.uid + '_' + vdDay()
+        && incoming().createdAt == request.time
+        && incoming().watchMs is int && incoming().durationMs is int
+        && incoming().durationMs >= 500 && incoming().durationMs <= 3600000
+        && vdDurationMatchesParent(incoming().contentType, incoming().contentId, incoming().durationMs)
+        && incoming().watchMs >= 0 && incoming().watchMs <= incoming().durationMs * 4
+        && incoming().authorId == vdContent(incoming().contentType, incoming().contentId).authorId
+        && incoming().valid == (incoming().viewerId != incoming().authorId
+            && (incoming().watchMs >= vdN('validMinWatchMs', 3000)
+                || incoming().watchMs * 100 >= incoming().durationMs * vdN('validMinPercent', 50)))
+        && incoming().completed == (incoming().watchMs * 100 >= incoming().durationMs * vdN('completionPercent', 90))
+        && incoming().skipped == (incoming().watchMs < vdN('skipMs', 2000)
+            && !(incoming().watchMs * 100 >= incoming().durationMs * vdN('completionPercent', 90)))
+        && incoming().rewatched == (incoming().watchMs * 2 >= incoming().durationMs * 3);
+    }
+    function vdD(k, prev) {
+      return incoming().get(k, 0) - prev.get(k, 0);
+    }
+    function vdViewStatsOk(key, prev) {
+      return existsAfter(/databases/$(database)/documents/reelViews/$(key + '_' + request.auth.uid + '_' + vdDay()))
+        && vdD('plays', prev) == 1
+        && vdD('validViews', prev) == (getAfter(/databases/$(database)/documents/reelViews/$(key + '_' + request.auth.uid + '_' + vdDay())).data.valid ? 1 : 0)
+        && vdD('watchTimeMs', prev) == getAfter(/databases/$(database)/documents/reelViews/$(key + '_' + request.auth.uid + '_' + vdDay())).data.watchMs
+        && vdD('completions', prev) == (getAfter(/databases/$(database)/documents/reelViews/$(key + '_' + request.auth.uid + '_' + vdDay())).data.completed ? 1 : 0)
+        && vdD('rewatches', prev) == (getAfter(/databases/$(database)/documents/reelViews/$(key + '_' + request.auth.uid + '_' + vdDay())).data.rewatched ? 1 : 0)
+        && vdD('skips', prev) == (getAfter(/databases/$(database)/documents/reelViews/$(key + '_' + request.auth.uid + '_' + vdDay())).data.skipped ? 1 : 0)
+        && vdD('notInterested', prev) == 0 && vdD('hides', prev) == 0 && vdD('reports', prev) == 0
+        && (vdD('uniqueViewers', prev) == 0
+            || (vdD('uniqueViewers', prev) == 1
+                && existsAfter(/databases/$(database)/documents/videoViewers/$(key + '_' + request.auth.uid))
+                && !exists(/databases/$(database)/documents/videoViewers/$(key + '_' + request.auth.uid))));
+    }
+    // Public distStatus may only change together with the private doc's authorised change (same batch, same actor).
+    function vdPublicModOk(key) {
+      return incoming().distStatus in ['auto', 'paused', 'stopped', 'under_review', 'restricted']
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/videoStats/$(key))
+        && getAfter(/databases/$(database)/documents/videoStats/$(key)).data.distStatus == incoming().distStatus
+        && getAfter(/databases/$(database)/documents/videoStats/$(key)).data.distUpdatedBy == request.auth.uid;
+    }
+    // Report doc id format: <targetType>_<targetId>_<reporterUid>; video posts use key 'post_<id>' (type 'post'), reels use the bare reel id.
+    function vdReportPath(key) {
+      return /databases/$(database)/documents/reports/$(key.matches('^post_.*') ? key + '_' + request.auth.uid : 'reel_' + key + '_' + request.auth.uid);
+    }
+    function vdFeedbackPath(key, kind) {
+      return /databases/$(database)/documents/videoFeedback/$(key + '_' + request.auth.uid + '_' + kind);
+    }
+    function vdFeedbackStatsOk(key, prev) {
+      return vdD('plays', prev) == 0 && vdD('validViews', prev) == 0 && vdD('uniqueViewers', prev) == 0 && vdD('watchTimeMs', prev) == 0
+        && vdD('completions', prev) == 0 && vdD('rewatches', prev) == 0 && vdD('skips', prev) == 0
+        && (
+          (existsAfter(vdFeedbackPath(key, 'not_interested')) && !exists(vdFeedbackPath(key, 'not_interested'))
+            && vdD('notInterested', prev) == 1 && vdD('hides', prev) == 0 && vdD('reports', prev) == 0)
+          || (existsAfter(vdFeedbackPath(key, 'hide')) && !exists(vdFeedbackPath(key, 'hide'))
+            && vdD('hides', prev) == 1 && vdD('notInterested', prev) == 0 && vdD('reports', prev) == 0)
+          || (existsAfter(vdFeedbackPath(key, 'report')) && !exists(vdFeedbackPath(key, 'report'))
+            && vdD('reports', prev) == 1 && vdD('notInterested', prev) == 0 && vdD('hides', prev) == 0)
+        );
+    }
+    function vdMetaOk(key) {
+      return incoming().contentType in ['reel', 'post'] && isValidId(incoming().contentId)
+        && key == vdKey(incoming().contentType, incoming().contentId)
+        && incoming().ownerId == vdContent(incoming().contentType, incoming().contentId).authorId
+        && incoming().contentCreatedAt == vdContent(incoming().contentType, incoming().contentId).createdAt;
+    }
+    function canManageCreatorFlags() {
+      return isFullAdmin() || hasRole('finance_manager');
+    }
+    function isScopedStaffUserUpdate() {
+      return (canManageUserStanding()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt']))
+        // REMEDIATION (D): the legacy document-review path no longer lets moderators / support staff flip
+        // users.isVerified. Only (1) the paid workflow below or (2) an explicit Super Admin action that is
+        // bound, in the same atomic write, to its audit record may change verification state.
+        || (isSuperAdmin()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isVerified', 'verificationType', 'lastVerificationAuditId', 'updatedAt'])
+          && incoming().isVerified is bool
+          && incoming().lastVerificationAuditId is string
+          && incoming().lastVerificationAuditId.size() > 0 && incoming().lastVerificationAuditId.size() <= 200
+          && !incoming().lastVerificationAuditId.matches('.*/.*')
+          && existsAfter(auditPath(incoming().lastVerificationAuditId))
+          && !exists(auditPath(incoming().lastVerificationAuditId))
+          && getAfter(auditPath(incoming().lastVerificationAuditId)).data.actorUid == request.auth.uid
+          && getAfter(auditPath(incoming().lastVerificationAuditId)).data.targetType == 'user'
+          && getAfter(auditPath(incoming().lastVerificationAuditId)).data.targetId == incoming().uid
+          && getAfter(auditPath(incoming().lastVerificationAuditId)).data.createdAt == request.time
+          && getAfter(auditPath(incoming().lastVerificationAuditId)).data.action
+              == (incoming().isVerified == true ? 'verification_manual_granted' : 'verification_manual_revoked'))
+        || (canManagePaidVerification()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isVerified', 'verificationType', 'updatedAt'])
+          && existsAfter(pvStatusPath(incoming().uid))
+          && (incoming().isVerified == true
+              ? (getAfter(pvStatusPath(incoming().uid)).data.status == 'verified' && incoming().verificationType == 'paid')
+              : getAfter(pvStatusPath(incoming().uid)).data.status == 'revoked'))
+        || (canManageCreatorFlags()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isCreator', 'paidListingQuota', 'updatedAt']));
+    }
+
+    // =========================================================
+    // Users (Public Profiles - No PII stored here)
+    // =========================================================
+    function isValidUserCreate(data) {
+      return data.keys().hasAll(['uid', 'username', 'displayName', 'isVerified', 'isCreator', 'accountStatus', 'followersCount', 'followingCount', 'createdAt'])
+        && data.uid == request.auth.uid
+        && isValidString(data.username, 3, 30)
+        && data.username.matches('^[a-z0-9_\\.]+$')
+        && isValidString(data.displayName, 1, 80)
+        && !('isMinor' in data) && !('accountRestrictionNote' in data) && !('messagingRestricted' in data) // live in userPrivate
+        && data.isVerified == false
+        && data.isCreator == false
+        && data.accountStatus == 'active'
+        && data.followersCount == 0
+        && data.followingCount == 0
+        && data.createdAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId) && isValidUserCreate(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && (
+        isScopedStaffUserUpdate() || (
+          isOwner(userId)
+          && incoming().uid == existing().uid
+          && incoming().isVerified == existing().isVerified
+          && incoming().isCreator == existing().isCreator
+          && incoming().accountStatus == existing().accountStatus
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'username',
+            'bio',
+            'avatarUrl',
+            'coverUrl',
+            'location',
+            'website',
+            'interests',
+            'creatorCategory',
+            'onboardingCompleted',
+            'isPrivateAccount',
+            'whoCanFollow',
+            'whoCanFriendRequest',
+            'suggestionsOptOut',
+            'whoCanMessage',
+            'whoCanCall',
+            'whoCanViewFriends',
+            'whoCanViewFollowers',
+            'showOnlineStatus',
+            'showPersonalInfo',
+            'showLocation',
+            'profileLayout',
+            'profileAccent',
+            'pinnedPostId',
+            'featuredPostIds',
+            'highlights',
+            'lastActiveAt',
+            'updatedAt'
+          ])
+          && isValidString(incoming().displayName, 1, 80)
+          && isValidString(incoming().username, 3, 30)
+          && incoming().username.matches('^[a-z0-9_\\.]+$')
+          && incoming().updatedAt == request.time
+        )
+      );
+      allow delete: if isSuperAdmin() || (isSignedIn() && isOwner(userId)); // owner may erase own profile (account deletion)
+    }
+
+    // REMEDIATION (C): private account fields that used to sit on the PUBLIC profile (age-class flag, moderation note,
+    // messaging restriction). Readable only by the owner and admins; the owner can create it once but never edit it, so a
+    // user cannot clear a restriction or flip isMinor afterwards. Staff write the restriction fields.
+    match /userPrivate/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && (
+        (isOwner(userId)
+          && incoming().keys().hasOnly(['uid', 'isMinor', 'createdAt', 'updatedAt'])
+          && incoming().uid == userId && incoming().isMinor is bool
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time)
+        || (canManageUserStanding()
+          && incoming().keys().hasOnly(['uid', 'accountRestrictionNote', 'messagingRestricted', 'updatedAt'])
+          && incoming().uid == userId && incoming().updatedAt == request.time
+          && incoming().get('accountRestrictionNote', '') is string && incoming().get('accountRestrictionNote', '').size() <= 400
+          && incoming().get('messagingRestricted', false) is bool)
+      );
+      allow update: if isSignedIn() && canManageUserStanding()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['accountRestrictionNote', 'messagingRestricted', 'updatedAt'])
+        && incoming().get('accountRestrictionNote', '') is string && incoming().get('accountRestrictionNote', '').size() <= 400
+        && incoming().get('messagingRestricted', false) is bool
+        && incoming().updatedAt == request.time;
+      allow delete: if isSuperAdmin() || isOwner(userId);
+    }
+
+    // Global Username Uniqueness Reservation
+    match /usernames/{username} {
+      allow get, list: if true;
+      allow create: if isSignedIn()
+        && isValidString(username, 3, 30)
+        && username.matches('^[a-z0-9_\\.]+$')
+        && !exists(/databases/$(database)/documents/usernames/$(username))
+        && incoming().uid == request.auth.uid
+        && incoming().username == username
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && (existing().uid == request.auth.uid || isSuperAdmin());
+    }
+
+    // =========================================================
+    // User Settings (Private PII & Preferences)
+    // =========================================================
+    match /userSettings/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isOwner(userId) && isValidId(userId)
+        && incoming().uid == request.auth.uid
+        && incoming().themeMode in ['light', 'dark', 'system']
+        && incoming().messengerTheme in ['light', 'dark', 'match']
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwner(userId) || isSuperAdmin();
+    }
+
+    // =========================================================
+    // Follows, Follow Requests, Friend Requests, Friendships, Blocks & Restrictions
+    // =========================================================
+    match /userFollows/{followId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(followId)
+        && isValidId(incoming().followerId)
+        && isValidId(incoming().followingId)
+        && followId == incoming().followerId + '_' + incoming().followingId
+        && incoming().followingId != incoming().followerId
+        && !exists(/databases/$(database)/documents/userBlocks/$(incoming().followingId + '_' + incoming().followerId))
+        && !exists(/databases/$(database)/documents/userBlocks/$(incoming().followerId + '_' + incoming().followingId))
+        && (
+          (
+            incoming().followerId == request.auth.uid
+            && get(/databases/$(database)/documents/users/$(incoming().followingId)).data.get('isPrivateAccount', false) != true
+            && get(/databases/$(database)/documents/users/$(incoming().followingId)).data.get('whoCanFollow', 'everyone') != 'approval'
+          )
+          || (
+            incoming().followingId == request.auth.uid
+            && exists(/databases/$(database)/documents/followRequests/$(incoming().followerId + '_' + request.auth.uid))
+          )
+        )
+        && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && (
+        existing().followerId == request.auth.uid ||
+        existing().followingId == request.auth.uid
+      );
+    }
+
+    match /followRequests/{requestId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().fromUid == request.auth.uid ||
+        existing().toUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(requestId)
+        && incoming().fromUid == request.auth.uid
+        && isValidId(incoming().toUid)
+        && requestId == request.auth.uid + '_' + incoming().toUid
+        && incoming().toUid != request.auth.uid
+        && incoming().status == 'pending'
+        && !exists(/databases/$(database)/documents/userBlocks/$(incoming().toUid + '_' + request.auth.uid))
+        && !exists(/databases/$(database)/documents/userBlocks/$(request.auth.uid + '_' + incoming().toUid))
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && existing().toUid == request.auth.uid
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().status in ['accepted', 'declined']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isSignedIn() && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    match /friendRequests/{requestId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().fromUid == request.auth.uid ||
+        existing().toUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(requestId)
+        && incoming().fromUid == request.auth.uid
+        && isValidId(incoming().toUid)
+        && requestId == request.auth.uid + '_' + incoming().toUid
+        && incoming().toUid != request.auth.uid
+        && incoming().status == 'pending'
+        && !exists(/databases/$(database)/documents/userBlocks/$(incoming().toUid + '_' + request.auth.uid))
+        && !exists(/databases/$(database)/documents/userBlocks/$(request.auth.uid + '_' + incoming().toUid))
+        && !areFriends(request.auth.uid, incoming().toUid)
+        && get(/databases/$(database)/documents/users/$(incoming().toUid)).data.get('whoCanFriendRequest', 'everyone') != 'nobody'
+        && (
+          get(/databases/$(database)/documents/users/$(incoming().toUid)).data.get('whoCanFriendRequest', 'everyone') != 'followers'
+          || exists(/databases/$(database)/documents/userFollows/$(incoming().toUid + '_' + request.auth.uid))
+        )
+        && incoming().createdAt == request.time;
+      // Only the recipient may accept/decline. The sender can never accept their own request.
+      allow update: if isSignedIn()
+        && existing().toUid == request.auth.uid
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().status in ['accepted', 'declined']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isSignedIn() && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    // REMEDIATION (C/D): the pair doc is readable ONLY by its two participants (and admins). Friend LISTS of other people are
+    // served from friendLinks (below), whose rules apply the OWNER's whoCanViewFriends / isPrivateAccount / block settings.
+    match /friendships/{pairId} {
+      allow get: if isSignedIn() && (
+        isAdmin()
+        || (resource != null && request.auth.uid in resource.data.participants)
+        || (resource == null && request.auth.uid in pairId.split('_'))
+      );
+      allow list: if isSignedIn() && (isAdmin() || request.auth.uid in resource.data.participants);
+      allow create: if isSignedIn() && isValidId(pairId)
+        && incoming().participants is list
+        && incoming().participants.size() == 2
+        && request.auth.uid in incoming().participants
+        && incoming().participants[0] < incoming().participants[1]
+        && pairId == incoming().participants[0] + '_' + incoming().participants[1]
+        && !pairBlocked(incoming().participants[0], incoming().participants[1])
+        && (
+          (existsAfter(/databases/$(database)/documents/friendRequests/$(incoming().participants[0] + '_' + incoming().participants[1]))
+            && getAfter(/databases/$(database)/documents/friendRequests/$(incoming().participants[0] + '_' + incoming().participants[1])).data.status == 'accepted')
+          ||
+          (existsAfter(/databases/$(database)/documents/friendRequests/$(incoming().participants[1] + '_' + incoming().participants[0]))
+            && getAfter(/databases/$(database)/documents/friendRequests/$(incoming().participants[1] + '_' + incoming().participants[0])).data.status == 'accepted')
+        )
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && request.auth.uid in existing().participants;
+    }
+
+    // Can the signed-in viewer see ownerUid's friend list? Mirrors the profile UI, but enforced here.
+    //  - owner and the listed friend always can; blocked pairs never can;
+    //  - whoCanViewFriends: 'everyone' (default) | 'friends' | 'only_me';
+    //  - a private account (isPrivateAccount) shows its friend list to its friends only.
+    function friendListVisibleTo(ownerUid) {
+      return isSignedIn() && (
+        request.auth.uid == ownerUid
+        || (
+          !pairBlocked(request.auth.uid, ownerUid)
+          && (
+            (get(/databases/$(database)/documents/users/$(ownerUid)).data.get('whoCanViewFriends', 'everyone') == 'everyone'
+              && get(/databases/$(database)/documents/users/$(ownerUid)).data.get('isPrivateAccount', false) != true)
+            || (get(/databases/$(database)/documents/users/$(ownerUid)).data.get('whoCanViewFriends', 'everyone') in ['everyone', 'friends']
+              && areFriends(request.auth.uid, ownerUid))
+          )
+        )
+      );
+    }
+    // One directed edge per owner: friendLinks/<ownerUid>_<friendUid>. Query with where('ownerUid','==',X).
+    match /friendLinks/{linkId} {
+      allow get: if isSignedIn() && (
+        isAdmin()
+        || (resource != null && (request.auth.uid == resource.data.friendUid || friendListVisibleTo(resource.data.ownerUid)))
+      );
+      allow list: if isSignedIn() && (
+        isAdmin()
+        || request.auth.uid == resource.data.friendUid
+        || friendListVisibleTo(resource.data.ownerUid)
+      );
+      allow create: if isSignedIn() && isValidId(linkId)
+        && incoming().keys().hasOnly(['ownerUid', 'friendUid', 'createdAt'])
+        && isValidId(incoming().ownerUid) && isValidId(incoming().friendUid)
+        && incoming().ownerUid != incoming().friendUid
+        && linkId == incoming().ownerUid + '_' + incoming().friendUid
+        && request.auth.uid in [incoming().ownerUid, incoming().friendUid]
+        && !pairBlocked(incoming().ownerUid, incoming().friendUid)
+        && existsAfter(/databases/$(database)/documents/friendships/$(friendshipPairId(incoming().ownerUid, incoming().friendUid)))
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && (
+        request.auth.uid in [existing().ownerUid, existing().friendUid] || isSuperAdmin()
+      );
+    }
+
+    match /userBlocks/{blockId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().blockerId == request.auth.uid ||
+        existing().blockedUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && resource.data.blockerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(blockId)
+        && incoming().blockerId == request.auth.uid
+        && isValidId(incoming().blockedUid)
+        && incoming().blockedUid != request.auth.uid
+        && blockId == request.auth.uid + '_' + incoming().blockedUid
+        && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && existing().blockerId == request.auth.uid;
+    }
+
+    match /userRestrictions/{restrictId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().restrictorId == request.auth.uid ||
+        existing().restrictedUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && resource.data.restrictorId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(restrictId)
+        && incoming().restrictorId == request.auth.uid
+        && isValidId(incoming().restrictedUid)
+        && incoming().restrictedUid != request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && existing().restrictorId == request.auth.uid;
+    }
+
+    match /userMutes/{muteId} {
+      allow get: if isSignedIn() && (resource == null || existing().muterId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.muterId == request.auth.uid;
+      allow create: if isSignedIn() && incoming().muterId == request.auth.uid && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && existing().muterId == request.auth.uid;
+    }
+
+    // =========================================================
+    // Posts, Likes, Saved Posts, Comments & Voice Comments
+    // =========================================================
+    function isValidPostCreate(data) {
+      return data.keys().hasAll(['authorId', 'type', 'visibility', 'status', 'likesCount', 'commentsCount', 'sharesCount', 'createdAt'])
+        && data.authorId == request.auth.uid
+        && data.type in ['text', 'image', 'gallery', 'video', 'voice', 'poll', 'shared']
+        && data.visibility in ['public', 'followers', 'friends', 'only_me']
+        && data.status in ['published', 'draft']
+        && data.likesCount == 0
+        && data.commentsCount == 0
+        && data.sharesCount == 0
+        && data.createdAt == request.time;
+    }
+
+    match /posts/{postId} {
+      allow get: if canViewByVisibility(resource.data) || isAdmin();
+      allow list: if canViewByVisibility(resource.data) || isAdmin();
+      allow create: if isVerified() && isValidId(postId) && isValidPostCreate(incoming());
+      allow update: if isSignedIn() && isValidId(postId) && (
+        isModAdmin() || (
+          existing().authorId == request.auth.uid
+          && incoming().authorId == existing().authorId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'visibility', 'status', 'hashtags', 'locationName', 'category', 'updatedAt'])
+          && incoming().updatedAt == request.time
+        ) || (
+          // Poll voting update
+          isAccountStandingActive()
+          && existing().type == 'poll'
+          && incoming().authorId == existing().authorId
+          && incoming().pollVoters is map
+          && incoming().pollOptions is list
+          && incoming().diff(existing()).affectedKeys().hasOnly(['pollOptions', 'pollVoters', 'updatedAt'])
+          // A voter may only add their own single vote, once, and may not add/remove poll options.
+          && incoming().pollOptions.size() == existing().pollOptions.size()
+          && !(request.auth.uid in existing().get('pollVoters', {}))
+          && incoming().pollVoters.diff(existing().get('pollVoters', {})).affectedKeys().hasOnly([request.auth.uid])
+        )
+      );
+      allow delete: if isSignedIn() && (existing().authorId == request.auth.uid || isModAdmin());
+    }
+
+    match /postLikes/{likeId} {
+      allow get, list: if true;
+      allow create, update: if isSignedIn() && isAccountStandingActive() && isValidId(likeId)
+        && incoming().userId == request.auth.uid
+        && incoming().targetType in ['post', 'reel', 'story']
+        && isValidId(incoming().targetId)
+        && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /savedPosts/{saveId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isAccountStandingActive() && isValidId(saveId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['collectionName', 'updatedAt']);
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /savedVideos/{saveId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isAccountStandingActive() && isValidId(saveId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['collectionName', 'updatedAt']);
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /recentSearches/{searchId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(searchId)
+        && incoming().userId == request.auth.uid
+        && isValidString(incoming().query, 1, 120)
+        && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /comments/{commentId} {
+      allow get, list: if true;
+      allow create: if isVerified() && isValidId(commentId)
+        && incoming().authorId == request.auth.uid
+        && incoming().targetType in ['post', 'reel']
+        && isValidId(incoming().targetId)
+        && isValidString(incoming().content, 1, 1500)
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isModAdmin() || (
+          existing().authorId == request.auth.uid
+          && incoming().authorId == existing().authorId
+          && incoming().targetId == existing().targetId
+          && incoming().deletionStatus == 'soft_deleted'
+          && incoming().deletedBy == request.auth.uid
+          && incoming().deletedAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['deletionStatus', 'deletedBy', 'deletedAt', 'updatedAt'])
+        ) || (
+          incoming().diff(existing()).affectedKeys().hasOnly(['likesCount'])
+          && incoming().likesCount is number
+          && incoming().likesCount >= 0
+          && (
+            incoming().likesCount == (existing().likesCount is number ? existing().likesCount : 0) + 1 ||
+            incoming().likesCount == (existing().likesCount is number ? existing().likesCount : 0) - 1
+          )
+        )
+      );
+      allow delete: if isModAdmin();
+    }
+
+    match /commentLikes/{likeId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && isAccountStandingActive() && isValidId(likeId)
+        && incoming().userId == request.auth.uid
+        && isValidId(incoming().commentId)
+        && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /voiceComments/{voiceId} {
+      allow get, list: if true;
+      allow create: if isVerified() && isValidId(voiceId)
+        && incoming().authorId == request.auth.uid
+        && incoming().targetType in ['post', 'reel']
+        && isValidId(incoming().targetId)
+        && isValidString(incoming().audioUrl, 10, 1000)
+        && incoming().durationSeconds is number && incoming().durationSeconds > 0 && incoming().durationSeconds <= 180
+        && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && (existing().authorId == request.auth.uid || isModAdmin());
+    }
+
+    // =========================================================
+    // Reels & Stories
+    // =========================================================
+    match /reels/{reelId} {
+      allow get: if (resource.data.status == 'active' && resource.data.visibility == 'public')
+        || (isSignedIn() && resource.data.authorId == request.auth.uid)
+        || isModAdmin();
+      allow list: if (resource.data.status == 'active' && resource.data.visibility == 'public')
+        || (isSignedIn() && resource.data.authorId == request.auth.uid)
+        || isModAdmin();
+      allow create: if isVerified() && isValidId(reelId)
+        && incoming().authorId == request.auth.uid
+        && isValidString(incoming().videoUrl, 10, 1000)
+        && incoming().visibility in ['public', 'followers', 'only_me']
+        && incoming().status in ['active', 'draft']
+        && incoming().likesCount == 0
+        && incoming().commentsCount == 0
+        && incoming().viewsCount == 0
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isModAdmin() || (
+          existing().authorId == request.auth.uid
+          && existing().status != 'removed'
+          && incoming().authorId == existing().authorId
+          && incoming().status in ['active', 'draft']
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'description', 'category', 'visibility', 'status', 'hashtags', 'soundName', 'thumbnailUrl', 'captionsVttUrl', 'updatedAt'])
+        )
+      );
+      allow delete: if isSignedIn() && (existing().authorId == request.auth.uid || isModAdmin());
+    }
+
+    match /stories/{storyId} {
+      allow get, list: if resource.data.visibility == 'public' || isSignedIn();
+      allow create: if isVerified() && isValidId(storyId)
+        && incoming().authorId == request.auth.uid
+        && incoming().mediaType in ['image', 'video', 'text']
+        && (incoming().mediaType == 'text' || isValidString(incoming().mediaUrl, 10, 1000))
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isModAdmin() || (
+          existing().authorId == request.auth.uid
+          && incoming().authorId == existing().authorId
+          && incoming().status in ['active', 'removed', 'expired']
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        ) || (
+          incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount'])
+          && incoming().viewsCount is number
+          && incoming().viewsCount == existing().viewsCount + 1
+        ) || (
+          incoming().diff(existing()).affectedKeys().hasOnly(['repliesCount'])
+          && incoming().repliesCount is number
+          && incoming().repliesCount >= existing().get('repliesCount', 0)
+        )
+      );
+      allow delete: if isSignedIn() && (existing().authorId == request.auth.uid || isModAdmin());
+    }
+
+    match /storyViews/{viewId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (resource.data.viewerId == request.auth.uid || resource.data.storyAuthorId == request.auth.uid);
+      allow create: if isSignedIn() && incoming().viewerId == request.auth.uid && incoming().createdAt == request.time;
+    }
+
+    match /storyReplies/{replyId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().senderId == request.auth.uid ||
+        existing().storyAuthorId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.senderId == request.auth.uid ||
+        resource.data.storyAuthorId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerified() && isValidId(replyId)
+        && incoming().senderId == request.auth.uid
+        && isValidId(incoming().storyId)
+        && isValidId(incoming().storyAuthorId)
+        && isValidString(incoming().message, 1, 500)
+        && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && (
+        existing().senderId == request.auth.uid ||
+        existing().storyAuthorId == request.auth.uid ||
+        isModAdmin()
+      );
+    }
+
+    match /storyBackups/{storyId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().authorId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.authorId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerified() && isValidId(storyId)
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          existing().authorId == request.auth.uid
+          && incoming().authorId == existing().authorId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['expiredFromFeed', 'deletedByOwnerAt', 'backupUrl', 'backupProvider', 'backupObjectKey', 'backupStatus', 'updatedAt'])
+        )
+      );
+      allow delete: if isFullAdmin();
+    }
+
+    // =========================================================
+    // Messenger (Strictly Participant-Isolated)
+    // =========================================================
+    function isConversationParticipant(convId) {
+      return isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participantIds;
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && request.auth.uid in existing().participantIds;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+      allow create: if isVerified() && isMessagingAllowed() && isValidId(conversationId)
+        && incoming().participantIds is list
+        && incoming().participantIds.size() >= 2
+        && incoming().participantIds.size() <= 50
+        && request.auth.uid in incoming().participantIds
+        && (
+          incoming().get('isGroup', false) == true
+          || incoming().participantIds.size() != 2
+          || !pairBlocked(incoming().participantIds[0], incoming().participantIds[1])
+        )
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && request.auth.uid in existing().participantIds && (
+        (
+          incoming().participantIds == existing().participantIds
+          && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastMessageSenderId', 'unreadCounts', 'typingUsers', 'mutedBy', 'archivedBy', 'isRequest', 'updatedAt'])
+        ) || (
+          // Group admin settings & membership management (admins only)
+          existing().isGroup == true
+          && existing().adminIds is list
+          && request.auth.uid in existing().adminIds
+          && incoming().participantIds is list
+          && incoming().participantIds.size() >= 1
+          && incoming().participantIds.size() <= 50
+          && incoming().diff(existing()).affectedKeys().hasOnly(['groupName', 'groupDescription', 'groupAvatar', 'adminIds', 'participantIds', 'participantMeta', 'updatedAt'])
+        ) || (
+          // Any member may leave a group conversation
+          existing().isGroup == true
+          && incoming().diff(existing()).affectedKeys().hasOnly(['participantIds', 'adminIds', 'updatedAt'])
+          && !(request.auth.uid in incoming().participantIds)
+          && incoming().participantIds.size() == existing().participantIds.size() - 1
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /messages/{messageId} {
+      allow get: if isSignedIn() && isConversationParticipant(existing().conversationId);
+      allow list: if isSignedIn() && isConversationParticipant(resource.data.conversationId);
+      allow create: if isVerified() && isMessagingAllowed() && isValidId(messageId)
+        && incoming().senderId == request.auth.uid
+        && isConversationParticipant(incoming().conversationId)
+        && (
+          get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.get('isGroup', false) == true
+          || get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds.size() != 2
+          || !pairBlocked(
+               get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds[0],
+               get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds[1])
+        )
+        && incoming().type in ['text', 'image', 'video', 'voice', 'audio', 'file', 'shared_post', 'shared_reel']
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && isConversationParticipant(existing().conversationId) && (
+        (
+          existing().senderId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'isEdited', 'updatedAt'])
+          && existing().type == 'text'
+          && existing().isDeleted == false
+          && request.time <= existing().createdAt + duration.value(15, 'm')
+        ) || (
+          existing().senderId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isDeleted', 'text', 'mediaUrl', 'updatedAt'])
+          && incoming().isDeleted == true
+        ) || (
+          incoming().diff(existing()).affectedKeys().hasOnly(['reactions', 'readBy', 'deliveredTo'])
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /messageRequests/{reqId} {
+      allow get, list: if isSignedIn() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isVerified() && incoming().fromUid == request.auth.uid && incoming().status == 'pending' && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && existing().toUid == request.auth.uid && incoming().status in ['accepted', 'declined'];
+      allow delete: if isSignedIn() && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    // =========================================================
+    // WebRTC Calling Signaling (Metadata & SDP/ICE Only)
+    // =========================================================
+    function isCallParticipant(callData) {
+      return isSignedIn() && (callData.callerId == request.auth.uid || callData.calleeId == request.auth.uid);
+    }
+
+    match /calls/{callId} {
+      allow get: if isCallParticipant(existing()) || isModAdmin();
+      allow list: if isCallParticipant(resource.data) || isModAdmin();
+      allow create: if isVerified() && isValidId(callId)
+        && incoming().callerId == request.auth.uid
+        && incoming().calleeId != request.auth.uid
+        && incoming().callType in ['audio', 'video']
+        && incoming().status == 'calling'
+        && incoming().createdAt == request.time;
+      allow update: if isCallParticipant(existing()) && (
+        (
+          incoming().callerId == existing().callerId
+          && incoming().calleeId == existing().calleeId
+          && incoming().status in ['calling', 'ringing', 'connected', 'reconnecting', 'on_hold', 'rejected', 'missed', 'ended', 'failed']
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'answer', 'screenSharingBy', 'endReason', 'durationSeconds', 'startedAt', 'endedAt', 'updatedAt'])
+        ) || (
+          // ICE restart SDP offer refresh by caller
+          existing().callerId == request.auth.uid
+          && incoming().callerId == existing().callerId
+          && incoming().calleeId == existing().calleeId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'offer', 'updatedAt'])
+        ) || (
+          // Participant soft-deletes entry from their own call history
+          incoming().diff(existing()).affectedKeys().hasOnly(['hiddenBy'])
+        )
+      );
+      allow delete: if false;
+
+      match /candidates/{candidateId} {
+        allow get, list: if isCallParticipant(get(/databases/$(database)/documents/calls/$(callId)).data);
+        allow create: if isCallParticipant(get(/databases/$(database)/documents/calls/$(callId)).data)
+          && incoming().senderId == request.auth.uid
+          && incoming().candidate is string
+          && incoming().candidate.size() <= 2048
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Group Audio / Video Calling Rooms & Mesh Signaling
+    function isGroupCallMember(roomData) {
+      return isSignedIn() && (
+        request.auth.uid == roomData.hostId ||
+        request.auth.uid in roomData.invitedParticipantIds ||
+        request.auth.uid in roomData.activeParticipantIds ||
+        isConversationParticipant(roomData.conversationId)
+      );
+    }
+
+    match /groupCalls/{roomId} {
+      allow get: if isGroupCallMember(existing()) || isModAdmin();
+      allow list: if isGroupCallMember(resource.data) || isModAdmin();
+      allow create: if isVerified() && isValidId(roomId)
+        && incoming().hostId == request.auth.uid
+        && isConversationParticipant(incoming().conversationId)
+        && incoming().callType in ['audio', 'video']
+        && incoming().status == 'active'
+        && incoming().maxParticipants is number
+        && incoming().maxParticipants >= 2
+        && incoming().maxParticipants <= 50
+        && incoming().createdAt == request.time;
+      allow update: if isGroupCallMember(existing()) && (
+        (
+          incoming().hostId == existing().hostId
+          && incoming().conversationId == existing().conversationId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['activeParticipantIds', 'status', 'endReason', 'endedAt', 'updatedAt'])
+        )
+      );
+      allow delete: if false;
+
+      match /participants/{participantUid} {
+        allow get, list: if isGroupCallMember(get(/databases/$(database)/documents/groupCalls/$(roomId)).data);
+        allow create: if isGroupCallMember(get(/databases/$(database)/documents/groupCalls/$(roomId)).data)
+          && participantUid == request.auth.uid
+          && incoming().uid == request.auth.uid;
+        allow update: if isGroupCallMember(get(/databases/$(database)/documents/groupCalls/$(roomId)).data) && (
+          participantUid == request.auth.uid ||
+          get(/databases/$(database)/documents/groupCalls/$(roomId)).data.hostId == request.auth.uid
+        );
+        allow delete: if isGroupCallMember(get(/databases/$(database)/documents/groupCalls/$(roomId)).data) && (
+          participantUid == request.auth.uid ||
+          get(/databases/$(database)/documents/groupCalls/$(roomId)).data.hostId == request.auth.uid
+        );
+      }
+
+      match /signals/{signalId} {
+        allow get, list: if isGroupCallMember(get(/databases/$(database)/documents/groupCalls/$(roomId)).data)
+          && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid);
+        allow create: if isGroupCallMember(get(/databases/$(database)/documents/groupCalls/$(roomId)).data)
+          && incoming().fromUid == request.auth.uid
+          && incoming().kind in ['offer', 'answer', 'ice']
+          && incoming().createdAt == request.time;
+        allow delete: if isGroupCallMember(get(/databases/$(database)/documents/groupCalls/$(roomId)).data)
+          && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid);
+      }
+    }
+
+    // Push Notification (FCM) device tokens
+    match /fcmTokens/{tokenId} {
+      allow get: if isSignedIn() && existing().uid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create, update: if isSignedIn() && incoming().uid == request.auth.uid;
+      allow delete: if isSignedIn() && existing().uid == request.auth.uid;
+    }
+
+    // =========================================================
+    // Communities, Roles, Requests, Group Posts & Events
+    // =========================================================
+    function isCommunityCreatorOrAdmin(communityId) {
+      return isSignedIn() && (
+        get(/databases/$(database)/documents/communities/$(communityId)).data.creatorId == request.auth.uid ||
+        (
+          exists(/databases/$(database)/documents/communityMembers/$(communityId + '_' + request.auth.uid)) &&
+          get(/databases/$(database)/documents/communityMembers/$(communityId + '_' + request.auth.uid)).data.status == 'active' &&
+          get(/databases/$(database)/documents/communityMembers/$(communityId + '_' + request.auth.uid)).data.role in ['owner', 'admin']
+        )
+      );
+    }
+
+    function isCommunityStaff(communityId) {
+      return isCommunityCreatorOrAdmin(communityId) || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/communityMembers/$(communityId + '_' + request.auth.uid)) &&
+        get(/databases/$(database)/documents/communityMembers/$(communityId + '_' + request.auth.uid)).data.status == 'active' &&
+        get(/databases/$(database)/documents/communityMembers/$(communityId + '_' + request.auth.uid)).data.role in ['owner', 'admin', 'moderator']
+      );
+    }
+
+    function isActiveCommunityMember(communityId) {
+      return isSignedIn() && (
+        get(/databases/$(database)/documents/communities/$(communityId)).data.creatorId == request.auth.uid ||
+        (
+          exists(/databases/$(database)/documents/communityMembers/$(communityId + '_' + request.auth.uid)) &&
+          get(/databases/$(database)/documents/communityMembers/$(communityId + '_' + request.auth.uid)).data.status == 'active'
+        )
+      );
+    }
+
+    match /communities/{communityId} {
+      allow get, list: if true;
+      allow create: if isVerified() && isValidId(communityId)
+        && incoming().creatorId == request.auth.uid
+        && isValidString(incoming().name, 2, 80)
+        && incoming().privacy in ['public', 'private']
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isModAdmin() || (
+          isCommunityStaff(communityId)
+          && incoming().creatorId == existing().creatorId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'coverUrl', 'avatarUrl', 'rules', 'announcement',
+            'pinnedPostId', 'chatConversationId', 'moderatorIds', 'restrictedUserIds',
+            'privacy', 'requiresApproval', 'district', 'membersCount', 'updatedAt'
+          ])
+        ) || (
+          incoming().diff(existing()).affectedKeys().hasOnly(['membersCount'])
+          && incoming().membersCount is number
+          && incoming().membersCount >= 0
+          && (incoming().membersCount == existing().membersCount + 1 || incoming().membersCount == existing().membersCount - 1)
+        ) || (
+          isActiveCommunityMember(communityId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['chatConversationId', 'updatedAt'])
+        )
+      );
+      allow delete: if isSuperAdmin() || (isSignedIn() && existing().creatorId == request.auth.uid);
+
+      match /posts/{postId} {
+        allow get, list: if get(/databases/$(database)/documents/communities/$(communityId)).data.privacy == 'public'
+          || isActiveCommunityMember(communityId)
+          || isModAdmin();
+        allow create: if isVerified() && isValidId(postId)
+          && isActiveCommunityMember(communityId)
+          && incoming().authorId == request.auth.uid
+          && incoming().communityId == communityId
+          && incoming().kind in ['post', 'announcement', 'poll']
+          // Announcements and pinned posts are staff-only (owner / admin / moderator).
+          && (incoming().kind != 'announcement' || isCommunityStaff(communityId))
+          && incoming().get('isPinned', false) == false
+          && incoming().status == 'active'
+          && incoming().createdAt == request.time;
+        allow update: if isSignedIn() && isValidId(postId) && (
+          isModAdmin()
+          || isCommunityStaff(communityId)
+          || (
+            existing().authorId == request.auth.uid
+            && incoming().authorId == existing().authorId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'kind', 'status', 'updatedAt'])
+          )
+          || (
+            (get(/databases/$(database)/documents/communities/$(communityId)).data.privacy == 'public' || isActiveCommunityMember(communityId))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likesUserIds', 'likesCount', 'pollOptions', 'pollVoters', 'commentsCount', 'updatedAt'])
+          )
+        );
+        allow delete: if isSignedIn() && (
+          existing().authorId == request.auth.uid ||
+          isCommunityStaff(communityId) ||
+          isModAdmin()
+        );
+
+        match /comments/{commentId} {
+          allow get, list: if get(/databases/$(database)/documents/communities/$(communityId)).data.privacy == 'public'
+            || isActiveCommunityMember(communityId)
+            || isModAdmin();
+          allow create: if isVerified() && isValidId(commentId)
+            && isActiveCommunityMember(communityId)
+            && incoming().authorId == request.auth.uid
+            && incoming().communityId == communityId
+            && incoming().postId == postId
+            && isValidString(incoming().content, 1, 1500)
+            && incoming().createdAt == request.time;
+          allow delete: if isSignedIn() && (
+            existing().authorId == request.auth.uid ||
+            isCommunityStaff(communityId) ||
+            isModAdmin()
+          );
+        }
+      }
+    }
+
+    match /communityMembers/{memberId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(memberId)
+        && incoming().status in ['active', 'pending']
+        && incoming().createdAt == request.time
+        && (
+          (
+            incoming().userId == request.auth.uid
+            && (
+              incoming().role == 'member' ||
+              (incoming().role in ['owner', 'admin'] && get(/databases/$(database)/documents/communities/$(incoming().communityId)).data.creatorId == request.auth.uid)
+            )
+          ) || (
+            isCommunityStaff(incoming().communityId)
+            && incoming().role == 'member'
+          )
+        );
+      allow update: if isSignedIn() && (
+        isModAdmin() ||
+        isCommunityCreatorOrAdmin(existing().communityId) || (
+          // Moderators can moderate member status only (cannot promote to owner/admin or reassign IDs)
+          isCommunityStaff(existing().communityId)
+          && incoming().communityId == existing().communityId
+          && incoming().userId == existing().userId
+          && incoming().role == existing().role
+          && incoming().status in ['active', 'muted', 'banned']
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        )
+      );
+      allow delete: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isCommunityStaff(existing().communityId) ||
+        isModAdmin()
+      );
+    }
+
+    match /communityRequests/{requestId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().fromUid == request.auth.uid ||
+        existing().targetUid == request.auth.uid ||
+        isCommunityStaff(existing().communityId) ||
+        isModAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.fromUid == request.auth.uid ||
+        resource.data.targetUid == request.auth.uid ||
+        isModAdmin() ||
+        isCommunityStaff(resource.data.communityId)
+      );
+      allow create: if isSignedIn() && isValidId(requestId)
+        && incoming().fromUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().requestType in ['join_request', 'invite']
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        existing().targetUid == request.auth.uid ||
+        isCommunityStaff(existing().communityId) ||
+        isModAdmin()
+      );
+      allow delete: if isSignedIn() && (
+        existing().fromUid == request.auth.uid ||
+        existing().targetUid == request.auth.uid ||
+        isCommunityStaff(existing().communityId) ||
+        isModAdmin()
+      );
+    }
+
+    // =========================================================
+    // Local & Community Events + Event Registrations (RSVP)
+    // =========================================================
+    match /events/{eventId} {
+      allow get, list: if true;
+      allow create: if isVerified() && isValidId(eventId)
+        && incoming().organizerId == request.auth.uid
+        && isValidString(incoming().title, 3, 120)
+        && incoming().attendeesCount == 0
+        && incoming().status == 'upcoming'
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isModAdmin() ||
+        (existing().organizerId == request.auth.uid && incoming().organizerId == existing().organizerId) ||
+        (existing().get('communityId', '') != '' && isCommunityStaff(existing().communityId)) ||
+        (
+          // RSVP counters: active members only, each counter may move by at most 1 and never below 0.
+          isAccountStandingActive()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['attendeesCount', 'interestedCount'])
+          && incoming().attendeesCount >= 0
+          && incoming().get('interestedCount', 0) >= 0
+          && incoming().attendeesCount - existing().attendeesCount in [-1, 0, 1]
+          && incoming().get('interestedCount', 0) - existing().get('interestedCount', 0) in [-1, 0, 1]
+        )
+      );
+      allow delete: if isSignedIn() && (
+        existing().organizerId == request.auth.uid ||
+        (existing().get('communityId', '') != '' && isCommunityStaff(existing().communityId)) ||
+        isModAdmin()
+      );
+    }
+
+    match /eventRegistrations/{regId} {
+      allow get: if isSignedIn() && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create, update: if isSignedIn() && isAccountStandingActive() && isValidId(regId)
+        && incoming().userId == request.auth.uid
+        && isValidId(incoming().eventId);
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // =========================================================
+    // Marketplace Products, Categories, Stores, Cart, Wishlist, Orders, Payments & Reviews
+    // =========================================================
+    match /marketplaceListings/{listingId} {
+      allow get, list: if resource.data.status in ['active', 'out_of_stock', 'sold']
+        || (isSignedIn() && resource.data.sellerId == request.auth.uid)
+        || isModAdmin();
+      allow create: if isVerified() && isValidId(listingId)
+        && incoming().sellerId == request.auth.uid
+        && isValidString(incoming().title, 3, 120)
+        && incoming().price is number && incoming().price >= 0
+        && incoming().status in ['active', 'draft', 'pending_review']
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isModAdmin() || (
+          existing().sellerId == request.auth.uid
+          && incoming().sellerId == existing().sellerId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'price', 'currency', 'category', 'subcategory',
+            'condition', 'quantity', 'soldCount', 'deliveryOptions', 'deliveryFee', 'location',
+            'imageUrls', 'storeId', 'storeName', 'status', 'updatedAt'
+          ])
+          && incoming().get('soldCount', 0) >= 0
+          && incoming().status in ['active', 'draft', 'out_of_stock', 'sold', 'pending_review']
+        ) || (
+          isAccountStandingActive()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['savesCount', 'viewsCount'])
+          && incoming().get('savesCount', 0) >= 0
+          && incoming().get('viewsCount', 0) >= 0
+        ) || (
+          isVerified()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'soldCount', 'status', 'updatedAt'])
+          && incoming().quantity is number
+          && incoming().quantity >= 0
+          && incoming().quantity <= existing().get('quantity', 1)
+          && incoming().get('soldCount', 0) >= existing().get('soldCount', 0)
+          && incoming().status in [existing().status, 'out_of_stock']
+        ) || (
+          isVerified()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['ratingAvg', 'reviewsCount', 'updatedAt'])
+          && incoming().ratingAvg is number
+          && incoming().ratingAvg >= 0
+          && incoming().ratingAvg <= 5
+          && incoming().reviewsCount is number
+          && incoming().reviewsCount >= existing().get('reviewsCount', 0)
+        )
+      );
+      allow delete: if isSignedIn() && (existing().sellerId == request.auth.uid || isModAdmin());
+    }
+
+    // =========================================================
+    // Notifications
+    // =========================================================
+    // ---------------------------------------------------------
+    // Reel/comment dislikes (was MISSING => default-deny broke the Dislike button). Mirrors commentLikes, id is deterministic.
+    // ---------------------------------------------------------
+    match /commentDislikes/{dislikeId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && isAccountStandingActive() && isValidId(dislikeId)
+        && incoming().userId == request.auth.uid
+        && isValidId(incoming().commentId)
+        && dislikeId == incoming().commentId + '_' + request.auth.uid
+        && isValidId(incoming().targetId)
+        && incoming().targetType is string
+        && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // Story Highlights (feature flag enableStoryHighlights, default OFF).
+    // Reads follow the server-computed audience. Writes are owner-only and ALWAYS reset the audience to 'only_me';
+    // the onHighlightWritten Cloud Function recomputes it from the real source Stories.
+    // ---------------------------------------------------------
+    match /storyHighlights/{highlightId} {
+      allow get, list: if canViewHighlight(resource.data) || isAdmin();
+      allow create: if isVerified() && isValidId(highlightId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().visibility == 'only_me'
+        && incoming().keys().hasOnly(['ownerId', 'title', 'coverStoryId', 'items', 'order', 'visibility', 'updatedAt'])
+        && isValidString(incoming().title, 1, 120)
+        && incoming().items is list && incoming().items.size() >= 1 && incoming().items.size() <= 100
+        && incoming().order is int;
+      allow update: if isSignedIn() && (
+        isModAdmin() || (
+          existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().keys().hasOnly(['ownerId', 'title', 'coverStoryId', 'items', 'order', 'visibility', 'updatedAt'])
+          && (
+            // reordering the profile row never changes content, so the computed audience is kept
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
+            // any content change drops the audience to owner-only until the server re-verifies it
+            || (incoming().visibility == 'only_me'
+                && isValidString(incoming().title, 1, 120)
+                && incoming().items is list && incoming().items.size() <= 100)
+          )
+        )
+      );
+      allow delete: if isSignedIn() && (existing().ownerId == request.auth.uid || isModAdmin());
+    }
+
+    // ---------------------------------------------------------
+    // Monetization eligibility rule set (admin-configured) + immutable history. Client may READ the rule set
+    // (creators see their progress) but only finance/super admins may publish, one version at a time.
+    // ---------------------------------------------------------
+    match /monetizationRuleSets/{ruleSetId} {
+      allow get, list: if isSignedIn();
+      allow create: if (isSuperAdmin() || isFinanceAdmin()) && ruleSetId == 'current'
+        && incoming().version == 1
+        && incoming().keys().hasOnly(['enabled', 'version', 'criteria', 'groups', 'groupsOperator', 'updatedBy', 'updatedAt'])
+        && incoming().enabled is bool
+        && incoming().criteria is list && incoming().criteria.size() <= 30
+        && incoming().groups is list && incoming().groups.size() <= 30
+        && incoming().groupsOperator in ['AND', 'OR']
+        && incoming().updatedBy == request.auth.uid && incoming().updatedAt == request.time;
+      allow update: if (isSuperAdmin() || isFinanceAdmin()) && ruleSetId == 'current'
+        && incoming().version == existing().version + 1
+        && incoming().keys().hasOnly(['enabled', 'version', 'criteria', 'groups', 'groupsOperator', 'updatedBy', 'updatedAt'])
+        && incoming().enabled is bool
+        && incoming().criteria is list && incoming().criteria.size() <= 30
+        && incoming().groups is list && incoming().groups.size() <= 30
+        && incoming().groupsOperator in ['AND', 'OR']
+        && incoming().updatedBy == request.auth.uid && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /monetizationRuleSetHistory/{versionId} {
+      allow get, list: if isSuperAdmin() || isFinanceAdmin();
+      allow create: if (isSuperAdmin() || isFinanceAdmin())
+        && incoming().changedBy == request.auth.uid
+        && incoming().version is int && versionId == 'v' + string(incoming().version)
+        && incoming().reason is string && incoming().reason.size() >= 3 && incoming().reason.size() <= 500
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Server-written eligibility evidence (Admin SDK only). Members may read their own snapshot; staff may read all.
+    match /eligibilitySnapshots/{snapshotId} {
+      allow get: if isSignedIn() && (existing().uid == request.auth.uid || isFinanceAdmin() || isAdmin());
+      allow list: if isFinanceAdmin() || isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    // Revenue-source configuration history (the config itself lives in adminSettings/revenueSources).
+    match /revenueSourceHistory/{historyId} {
+      allow get, list: if isSuperAdmin() || isFinanceAdmin();
+      allow create: if (isSuperAdmin() || isFinanceAdmin())
+        && incoming().changedBy == request.auth.uid
+        && incoming().reason is string && incoming().reason.size() >= 3 && incoming().reason.size() <= 500
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && existing().recipientId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+      // Clients can trigger social notifications for other users only with actorId == auth.uid, or admins/functions
+      // Anti-spoofing: the actor is always the signed-in user, content is length-bounded, the type is one of the known
+      // kinds, the link must be an in-app path (never a full URL), and a blocked pair cannot notify each other.
+      allow create: if isSignedIn() && (
+        (incoming().actorId == request.auth.uid && incoming().isRead == false && incoming().createdAt == request.time
+          && incoming().recipientId is string && isValidId(incoming().recipientId)
+          && incoming().type in ['like', 'comment', 'reply', 'follow', 'follow_request', 'follow_accepted', 'friend_request', 'friend_accepted',
+                                 'verification', 'message', 'call', 'mention', 'community', 'marketplace', 'monetization', 'ad', 'post']
+          && incoming().title is string && incoming().title.size() <= 200
+          && incoming().body is string && incoming().body.size() <= 500
+          && incoming().linkUrl is string && incoming().linkUrl.size() <= 300
+          && incoming().linkUrl.matches('^/[^/].*|^/$')
+          && !pairBlocked(request.auth.uid, incoming().recipientId)) ||
+        isAdmin()
+      );
+      allow update: if isSignedIn() && existing().recipientId == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isSignedIn() && existing().recipientId == request.auth.uid;
+    }
+
+    // =========================================================
+    // Monetization, Eligibility, Financial Ledger & Creator Payouts
+    // (Strict Server/Finance Admin Protection — Never allow client balance tampering)
+    // =========================================================
+    match /monetizationPolicies/{policyId} {
+      allow get, list: if true;
+      allow create, update, delete: if isSuperAdmin() || isFinanceAdmin();
+    }
+
+    match /creatorEligibility/{uid} {
+      allow get: if isOwner(uid) || isFinanceAdmin() || isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /creatorApplications/{applicationId} {
+      allow get: if isSignedIn() && (existing().uid == request.auth.uid || isFinanceAdmin() || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isVerified() && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().policiesAccepted == true
+        && incoming().originalContentAttested == true
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          existing().uid == request.auth.uid
+          && (
+            (existing().status == 'rejected' && incoming().status == 'appealed') ||
+            (existing().status == 'needs_info' && incoming().status == 'pending')
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'appealNote', 'userResponseNote', 'payoutCategory', 'country', 'history', 'updatedAt'])
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /earningEvents/{eventId} {
+      allow get: if isSignedIn() && (existing().uid == request.auth.uid || isFinanceAdmin() || isAdmin());
+      allow list: if isFinanceAdmin() || isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update, delete: if isFinanceAdmin();
+    }
+
+    match /creatorEarnings/{earningId} {
+      allow get: if isSignedIn() && (existing().uid == request.auth.uid || isFinanceAdmin() || isAdmin());
+      allow list: if isFinanceAdmin() || isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update, delete: if isFinanceAdmin();
+    }
+
+    match /creatorPayoutProfiles/{uid} {
+      allow get: if isOwner(uid) || isFinanceAdmin();
+      allow list: if isFinanceAdmin();
+      allow create, update: if (isOwner(uid) || isFinanceAdmin())
+        && incoming().uid == uid
+        && !incoming().keys().hasAny(['cardNumber', 'cvv', 'cardExpiry', 'pan'])
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwner(uid) || isSuperAdmin();
+    }
+
+    match /payoutRequests/{payoutId} {
+      allow get: if isSignedIn() && (existing().uid == request.auth.uid || isFinanceAdmin() || isAdmin());
+      allow list: if isFinanceAdmin() || isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      // Created ONLY by the requestCreatorPayout Cloud Function (Admin SDK) after server-side balance validation.
+      allow create: if false;
+      allow update: if isFinanceAdmin();
+      allow delete: if false;
+    }
+
+    match /creatorPayouts/{payoutId} {
+      allow get: if isSignedIn() && (existing().uid == request.auth.uid || isFinanceAdmin() || isAdmin());
+      allow list: if isFinanceAdmin() || isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      // Created ONLY by the requestCreatorPayout Cloud Function (Admin SDK) after server-side balance validation.
+      allow create: if false;
+      allow update: if isFinanceAdmin();
+      allow delete: if false;
+    }
+
+    match /financialTransactions/{txId} {
+      allow get: if isSignedIn() && (existing().uid == request.auth.uid || isFinanceAdmin() || isAdmin());
+      allow list: if isFinanceAdmin() || isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      // Immutable ledger entries: clients can never edit or delete; Finance Admins may append audited entries when functions aren't called directly
+      allow create: if isFinanceAdmin() && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // =========================================================
+    // Boost Packages & Payment / Listing Approvals
+    // =========================================================
+    match /boostPackages/{packageId} {
+      allow get, list: if true;
+      allow create, update, delete: if isSuperAdmin() || isFinanceAdmin();
+    }
+
+    match /paymentRequests/{requestId} {
+      allow get: if isSignedIn() && (existing().uid == request.auth.uid || isFinanceAdmin() || isAdmin());
+      allow list: if isFinanceAdmin() || isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(requestId)
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && isValidString(incoming().transactionId, 3, 120)
+        && incoming().createdAt == request.time;
+      allow update: if isFinanceAdmin() || isAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    // =========================================================
+    // Self-Service Advertising, Creatives, Delivery & Billing
+    // =========================================================
+    match /advertisers/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isOwner(uid)
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().walletBalanceUsd == 0
+        && incoming().lifetimeDepositUsd == 0
+        && incoming().lifetimeSpendUsd == 0
+        && incoming().verifiedAdvertiser == false
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          isOwner(uid)
+          && incoming().uid == existing().uid
+          && incoming().status == existing().status
+          && incoming().walletBalanceUsd == existing().walletBalanceUsd
+          && incoming().lifetimeDepositUsd == existing().lifetimeDepositUsd
+          && incoming().lifetimeSpendUsd == existing().lifetimeSpendUsd
+          && incoming().verifiedAdvertiser == existing().verifiedAdvertiser
+          && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'contactEmail', 'website', 'country', 'billingCurrency', 'updatedAt'])
+        )
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /advertiserAccounts/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() || (
+        isVerified() && isOwner(uid)
+        && incoming().uid == request.auth.uid
+        && incoming().get('walletBalanceUsd', 0) == 0
+        && incoming().get('verifiedAdvertiser', false) == false
+        && incoming().get('status', 'active') == 'active'
+      );
+      allow update: if isAdmin() || (
+        isOwner(uid)
+        && incoming().uid == existing().uid
+        && incoming().get('walletBalanceUsd', 0) == existing().get('walletBalanceUsd', 0)
+        && incoming().get('verifiedAdvertiser', false) == existing().get('verifiedAdvertiser', false)
+        && incoming().get('status', 'active') == existing().get('status', 'active')
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'contactEmail', 'website', 'country', 'updatedAt'])
+      );
+    }
+
+    match /advertisingSettings/{settingId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdAdmin() || isFinanceAdmin();
+    }
+
+    match /adCreatives/{creativeId} {
+      allow get: if isAdmin() || (isSignedIn() && existing().advertiserId == request.auth.uid) || existing().approvalStatus == 'approved';
+      allow list: if isAdmin() || (isSignedIn() && resource.data.advertiserId == request.auth.uid) || resource.data.approvalStatus == 'approved';
+      allow create: if isVerified() && incoming().advertiserId == request.auth.uid
+        && incoming().approvalStatus == 'pending'
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isAdAdmin() || (
+          existing().advertiserId == request.auth.uid
+          && incoming().advertiserId == existing().advertiserId
+          && incoming().approvalStatus == 'pending'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'headline', 'bodyText', 'ctaLabel', 'mediaUrl', 'mediaType', 'destinationUrl', 'approvalStatus', 'updatedAt'])
+        )
+      );
+      allow delete: if isSignedIn() && ((existing().advertiserId == request.auth.uid && existing().approvalStatus != 'approved') || isFullAdmin());
+    }
+
+    match /adCampaigns/{campaignId} {
+      allow get: if existing().status == 'active'
+        || (isSignedIn() && (existing().advertiserId == request.auth.uid || isAdmin()));
+      allow list: if resource.data.status == 'active'
+        || isAdmin()
+        || (isSignedIn() && resource.data.advertiserId == request.auth.uid);
+      allow create: if isVerified() && incoming().advertiserId == request.auth.uid
+        && incoming().status in ['draft', 'pending_review']
+        && incoming().impressions == 0
+        && incoming().clicks == 0
+        && incoming().spentUsd == 0
+        && incoming().minorSafeAttested == true
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isAdAdmin() || isFinanceAdmin() || (
+          existing().advertiserId == request.auth.uid
+          && incoming().advertiserId == existing().advertiserId
+          && incoming().impressions == existing().impressions
+          && incoming().clicks == existing().clicks
+          && incoming().spentUsd == existing().spentUsd
+          // Advertisers cannot self-approve unapproved ads or tamper with spend/metrics
+          && (
+            (existing().status in ['draft', 'rejected'] && incoming().status in ['draft', 'pending_review']) ||
+            (existing().status == 'active' && incoming().status in ['paused', 'terminated']) ||
+            (existing().status == 'paused' && incoming().status in ['active', 'terminated'])
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'campaignName', 'campaignType', 'objective', 'headline', 'bodyText', 'ctaLabel',
+            'creativeUrl', 'creativeType', 'creativeId', 'destinationUrl', 'placements',
+            'targeting', 'categoryTag', 'dailyBudgetUsd', 'totalBudgetUsd', 'startDate',
+            'endDate', 'status', 'terminatedAt', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isSignedIn() && ((existing().advertiserId == request.auth.uid && existing().status == 'draft') || isSuperAdmin());
+    }
+
+    match /adImpressions/{impId} {
+      allow get, list: if isAdmin() || (isSignedIn() && resource.data.advertiserId == request.auth.uid);
+      allow create: if isSignedIn() && incoming().viewerId == request.auth.uid && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /adClicks/{clickId} {
+      allow get, list: if isAdmin() || (isSignedIn() && resource.data.advertiserId == request.auth.uid);
+      allow create: if isSignedIn() && incoming().viewerId == request.auth.uid && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /adPayments/{paymentId} {
+      allow get: if isSignedIn() && (existing().advertiserId == request.auth.uid || isFinanceAdmin() || isAdmin());
+      allow list: if isFinanceAdmin() || isAdmin() || (isSignedIn() && resource.data.advertiserId == request.auth.uid);
+      allow create: if isVerified() && isValidId(paymentId)
+        && incoming().advertiserId == request.auth.uid
+        && incoming().providerVerified == false
+        && incoming().status == 'awaiting_verification'
+        && incoming().amountUsd is number && incoming().amountUsd > 0
+        && !incoming().keys().hasAny(['cardNumber', 'cvv', 'cardExpiry'])
+        && incoming().createdAt == request.time;
+      allow update: if isFinanceAdmin();
+      allow delete: if false;
+    }
+
+    // =========================================================
+    // Safety Reports, Admin Settings, Admin Roles & Audit Logs
+    // =========================================================
+    match /reports/{reportId} {
+      allow get, list: if isModAdmin() || isSupportAdmin() || isAdAdmin() || (isSignedIn() && resource.data.reporterId == request.auth.uid);
+      // REMEDIATION: one report per (reporter, target) — enforced by the id, not only the UI. Reports are review SIGNALS.
+      allow create: if isSignedIn() && isAccountStandingActive() && incoming().reporterId == request.auth.uid
+        && isValidString(incoming().targetType, 1, 40) && isValidString(incoming().targetId, 1, 128)
+        && reportId == incoming().targetType + '_' + incoming().targetId + '_' + request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && isValidString(incoming().reason, 2, 120)
+        && (!('details' in incoming()) || (incoming().details is string && incoming().details.size() <= 500))
+        && (!('evidence' in incoming()) || (incoming().evidence is string && incoming().evidence.size() <= 500));
+      // Staff may resolve / annotate, but never rewrite who reported what, why, or when (moderation history stays intact).
+      allow update: if (isModAdmin() || isSupportAdmin() || isAdAdmin())
+        && !incoming().diff(existing()).affectedKeys().hasAny(['reporterId', 'targetType', 'targetId', 'reason', 'details', 'evidence', 'createdAt']);
+      allow delete: if isSuperAdmin();
+    }
+
+    // =========================================================
+    // FRIEND SUGGESTIONS — admin config + aggregate monitoring
+    // =========================================================
+    // REMEDIATION: scalable hidden-creator / dismissed-post storage (replaces two unbounded arrays inside userSettings).
+    match /feedHides/{hideId} {
+      allow get: if isSignedIn() && resource != null && resource.data.uid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;   // query MUST be where('uid','==',myUid)
+      allow create: if isSignedIn() && incoming().keys().hasOnly(['uid', 'kind', 'targetId', 'createdAt'])
+        && incoming().uid == request.auth.uid
+        && incoming().kind in ['creator', 'post']
+        && isValidId(incoming().targetId)
+        && (incoming().kind != 'creator' || incoming().targetId != request.auth.uid)
+        && hideId == request.auth.uid + '_' + incoming().kind + '_' + incoming().targetId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && existing().uid == request.auth.uid;
+    }
+
+    // REMEDIATION (F3): scalable per-person dismissals (replaces the capped userSettings.dismissedSuggestionIds array).
+    match /suggestionDismissals/{dismissId} {
+      allow get: if isSignedIn() && resource != null && resource.data.uid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;   // query MUST be where('uid','==',myUid)
+      allow create: if isSignedIn() && incoming().keys().hasOnly(['uid', 'targetUid', 'createdAt'])
+        && incoming().uid == request.auth.uid && isValidId(incoming().targetUid) && incoming().targetUid != request.auth.uid
+        && dismissId == request.auth.uid + '_' + incoming().targetUid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && existing().uid == request.auth.uid;
+    }
+
+    match /friendSuggestionConfig/{configId} {
+      allow get: if isSignedIn() && configId == 'settings';
+      allow list: if false;
+      allow create, update: if isFullAdmin() && configId == 'settings' && fsCfgValid(incoming());
+      allow delete: if false;
+    }
+    match /friendSuggestionStats/{statId} {
+      // Legacy shared day docs (id = yyyymmdd) stay readable by admins but can no longer be written by clients.
+      allow get, list: if isFullAdmin();
+      allow create: if isSignedIn() && statId.matches('^[0-9]{8}_[a-zA-Z0-9_\\-:.]+$')
+        && fsStatShape(incoming()) && statId == incoming().day + '_' + request.auth.uid
+        && fsStatAllBounded();
+      allow update: if isSignedIn() && statId.matches('^[0-9]{8}_[a-zA-Z0-9_\\-:.]+$')
+        && fsStatShape(incoming()) && statId == incoming().day + '_' + request.auth.uid
+        && incoming().uid == existing().uid && incoming().day == existing().day
+        && fsStatAllBounded()
+        && fsStatDeltaOk('impressions', 500) && fsStatDeltaOk('requestsSent', 500) && fsStatDeltaOk('dismissals', 500)
+        && fsStatDeltaOk('errors', 500) && fsStatDeltaOk('emptyResults', 500) && fsStatDeltaOk('runs', 500)
+        && fsStatDeltaOk('cacheHits', 500) && fsStatDeltaOk('totalLatencyMs', 600000) && fsStatDeltaOk('candidatesEvaluated', 5000);
+      allow delete: if false;
+    }
+
+    // =========================================================
+    // SMART VIDEO DISTRIBUTION
+    // Spark plan = no server process, so integrity is enforced HERE: deterministic one-event-per-viewer-per-day ids,
+    // derived flags re-computed from config, counters that may only move by exactly what an accepted event implies.
+    // =========================================================
+    match /videoDistributionConfig/{configId} {
+      allow get: if isSignedIn() && configId == 'settings';
+      allow list: if false;
+      allow create, update: if isFullAdmin() && configId == 'settings' && vdCfgValid(incoming());
+      allow delete: if false;
+    }
+
+    // Viewer-level events (reuses the existing reelViews collection; legacy Date.now() ids are no longer accepted).
+    match /reelViews/{viewId} {
+      allow get: if isSignedIn() && existing().viewerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.viewerId == request.auth.uid;
+      allow create: if isSignedIn() && vdEventOk(viewId);
+      allow update, delete: if false;
+    }
+    match /videoViewers/{markerId} {
+      allow get: if isSignedIn() && (resource == null || existing().viewerId == request.auth.uid);
+      allow create: if isSignedIn() && incoming().keys().hasOnly(['reelId', 'viewerId', 'createdAt'])
+        && incoming().viewerId == request.auth.uid && markerId == incoming().reelId + '_' + request.auth.uid
+        && incoming().createdAt == request.time;
+      allow list, update, delete: if false;
+    }
+    match /videoFeedback/{fbId} {
+      allow get: if isSignedIn() && (resource == null || existing().viewerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.viewerId == request.auth.uid;
+      allow create: if isSignedIn() && incoming().keys().hasOnly(['reelId', 'viewerId', 'kind', 'createdAt'])
+        && incoming().viewerId == request.auth.uid && incoming().kind in ['not_interested', 'hide', 'hide_creator', 'report']
+        && fbId == incoming().reelId + '_' + request.auth.uid + '_' + incoming().kind
+        // A 'report' signal only counts together with the real (deterministic, one-per-reporter) report document in the same commit.
+        && (incoming().kind != 'report' || existsAfter(vdReportPath(incoming().reelId)))
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Aggregate counters per video (key = reel id, or post_<postId>). Readable by signed-in clients because ranking runs
+    // client-side on Spark; the analytics UI only shows creators their own videos (see docs for the Blaze hardening path).
+    // REMEDIATION (A): videoStats is now the PRIVATE creator-analytics document (uniqueViewers, reports, moderation reason).
+    // Readable only by the video's owner and moderation admins. Ranking reads videoStatsPublic (below) instead.
+    // Queries MUST filter on ownerId (rules are not filters): where('ownerId','==',uid).
+    match /videoStats/{key} {
+      allow get: if isSignedIn() && (existing().ownerId == request.auth.uid || isModAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isModAdmin());
+      allow create: if isSignedIn() && (
+        (incoming().keys().hasOnly(['ownerId', 'contentType', 'contentId', 'contentCreatedAt', 'plays', 'validViews', 'uniqueViewers', 'watchTimeMs', 'completions', 'rewatches', 'skips', 'notInterested', 'hides', 'reports', 'updatedAt'])
+          && incoming().updatedAt == request.time && vdMetaOk(key)
+          && (vdViewStatsOk(key, {}) || vdFeedbackStatsOk(key, {})))
+        || (isModAdmin() && incoming().keys().hasOnly(['ownerId', 'contentType', 'contentId', 'contentCreatedAt', 'distStatus', 'distReason', 'distUpdatedBy', 'distUpdatedAt', 'updatedAt'])
+          && vdMetaOk(key) && incoming().distStatus in ['auto', 'paused', 'stopped', 'under_review', 'restricted']
+          && incoming().distUpdatedBy == request.auth.uid && incoming().updatedAt == request.time)
+      );
+      allow update: if isSignedIn() && (
+        (incoming().diff(existing()).affectedKeys().hasOnly(['plays', 'validViews', 'uniqueViewers', 'watchTimeMs', 'completions', 'rewatches', 'skips', 'notInterested', 'hides', 'reports', 'updatedAt'])
+          && incoming().updatedAt == request.time
+          && (vdViewStatsOk(key, existing()) || vdFeedbackStatsOk(key, existing())))
+        || (isModAdmin()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['distStatus', 'distReason', 'distUpdatedBy', 'distUpdatedAt', 'updatedAt'])
+          && incoming().distStatus in ['auto', 'paused', 'stopped', 'under_review', 'restricted']
+          && incoming().distUpdatedBy == request.auth.uid && incoming().updatedAt == request.time)
+      );
+      allow delete: if false;
+    }
+
+    // REMEDIATION (A): minimal, ranking-only aggregates. NO uniqueViewers, NO report count, NO moderation reason/actor.
+    // Written in the same batch as the private doc with the SAME delta validation (vdViewStatsOk / vdFeedbackStatsOk).
+    // Report feedback never touches this doc (its counter lives only in the private doc).
+    // Counters here are client-reported aggregates (approximate), not server-verified.
+    match /videoStatsPublic/{key} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && (
+        (incoming().keys().hasOnly(['ownerId', 'contentType', 'contentId', 'contentCreatedAt', 'plays', 'validViews', 'watchTimeMs', 'completions', 'rewatches', 'skips', 'notInterested', 'hides', 'updatedAt'])
+          && incoming().updatedAt == request.time && vdMetaOk(key)
+          && (vdViewStatsOk(key, {}) || vdFeedbackStatsOk(key, {})))
+        || (isModAdmin() && incoming().keys().hasOnly(['ownerId', 'contentType', 'contentId', 'contentCreatedAt', 'distStatus', 'updatedAt'])
+          && vdMetaOk(key) && vdPublicModOk(key))
+      );
+      allow update: if isSignedIn() && (
+        (incoming().diff(existing()).affectedKeys().hasOnly(['plays', 'validViews', 'watchTimeMs', 'completions', 'rewatches', 'skips', 'notInterested', 'hides', 'updatedAt'])
+          && incoming().updatedAt == request.time
+          && (vdViewStatsOk(key, existing()) || vdFeedbackStatsOk(key, existing())))
+        || (isModAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['distStatus', 'updatedAt'])
+          && vdPublicModOk(key))
+      );
+      allow delete: if false;
+    }
+
+    // Append-only moderation / distribution audit trail.
+    match /videoDistributionLog/{logId} {
+      allow get, list: if isModAdmin();
+      allow create: if isModAdmin() && incoming().keys().hasOnly(['key', 'action', 'status', 'reason', 'actorId', 'createdAt'])
+        && incoming().actorId == request.auth.uid && incoming().createdAt == request.time
+        && isValidString(incoming().action, 2, 60);
+      allow update, delete: if false;
+    }
+
+    match /adminSettings/{settingId} {
+      allow get, list: if true;
+      allow write: if isFullAdmin() || isFinanceAdmin();
+    }
+
+    // Bootstrap kill-switch document (see bootstrapEnabled()). Only a Super Admin may read or change it.
+    match /adminBootstrap/{docId} {
+      allow get, list: if isSuperAdmin();
+      // REMEDIATION (S): the hardcoded bootstrap e-mail may only be switched OFF by a Super Admin who already holds a durable,
+      // delegated adminRoles/<uid> record with role 'super_admin' (so retiring the bootstrap can never lock everybody out).
+      // Switching it back ON is allowed to any Super Admin. Console recovery: see docs/SUPER_ADMIN_RECOVERY.md.
+      allow create, update: if isSuperAdmin() && docId == 'state'
+        && incoming().keys().hasOnly(['disabled', 'updatedAt']) && incoming().disabled is bool
+        && (incoming().disabled == false
+          || (hasAdminDoc() && getAdminDocRole() == 'super_admin'));
+      allow delete: if false;
+    }
+
+    match /adminRoles/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      // Prompt 09: schema-locked role grants — only known roles, doc id == uid, no extra fields
+      // (a malformed doc could otherwise silently grant isAdmin() through hasAdminDoc()).
+      allow create, update: if isSuperAdmin()
+        && isValidId(userId)
+        && incoming().uid == userId
+        && incoming().role in ['super_admin', 'admin', 'moderator', 'support_staff', 'finance_manager', 'ad_manager', 'content_manager', 'support_manager']
+        && incoming().keys().hasOnly(['uid', 'email', 'role', 'assignedBy', 'createdAt', 'updatedAt'])
+        && incoming().assignedBy == request.auth.uid
+        // A Super Admin can never demote their own record (accidental lock-out); only another Super Admin can.
+        && (userId != request.auth.uid || incoming().role == 'super_admin');
+      // A Super Admin can revoke others but never their own delegated role (prevents accidental lock-out).
+      allow delete: if isSuperAdmin() && userId != request.auth.uid;
+    }
+
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      // Append-only + schema-locked: no free-form blobs, no secrets, result is an enum.
+      allow create: if isAdmin() && incoming().actorUid == request.auth.uid && incoming().createdAt == request.time
+        && incoming().keys().hasAll(['actorUid', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && incoming().keys().hasOnly(['actorUid', 'actorEmail', 'actorRole', 'action', 'targetType', 'targetId', 'summary', 'result', 'createdAt'])
+        && isValidString(incoming().action, 1, 80)
+        && (!incoming().action.matches('^paid_verification_.*') || canManagePaidVerification())
+        && (!incoming().action.matches('^verification_manual_.*') || isSuperAdmin())
+        && isValidString(incoming().targetType, 1, 60)
+        && incoming().targetId is string && incoming().targetId.size() <= 200
+        && incoming().summary is string && incoming().summary.size() <= 500
+        && (!('actorEmail' in incoming()) || (incoming().actorEmail is string && incoming().actorEmail.size() <= 200))
+        && (!('actorRole' in incoming()) || (incoming().actorRole is string && incoming().actorRole.size() <= 40))
+        && (!('result' in incoming()) || incoming().result in ['success', 'failure', 'denied']);
+      allow update, delete: if false;
+    }
+
+    // Prompt 09: per-staff acknowledgement state for the Admin Alerts Center (dedupe of alerts)
+    match /adminAlertState/{staffUid} {
+      allow get: if isAdmin() && isOwner(staffUid);
+      allow create, update: if isAdmin() && isOwner(staffUid)
+        && incoming().keys().hasOnly(['uid', 'acknowledged', 'updatedAt'])
+        && incoming().uid == request.auth.uid
+        && incoming().acknowledged is map
+        && incoming().acknowledged.size() <= 40
+        && incoming().updatedAt == request.time;
+      allow list, delete: if false;
+    }
+
+    // =========================================================
+    // Profile Verification Requests & Deduplicated Profile Views
+    // =========================================================
+    match /verificationRequests/{requestId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().uid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(requestId)
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().type in ['identity', 'organization']
+        && isValidString(incoming().fullName, 2, 120)
+        && isValidString(incoming().category, 2, 60)
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isModAdmin() || (isSupportAdmin() && incoming().status in ['needs_info', 'rejected']) || (
+          existing().uid == request.auth.uid
+          && existing().status in ['needs_info', 'rejected']
+          && incoming().uid == existing().uid
+          && incoming().status == 'pending'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'fullName', 'category', 'reason', 'documentUrl', 'documentName', 'publicLinks', 'status', 'userResponseNote', 'history', 'updatedAt'])
+        )
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    // =========================================================
+    // PAID PROFILE VERIFICATION (manual payment review)
+    // A transaction ID is an unverified claim. Only canManagePaidVerification() staff can move a
+    // claim to 'verified', and only by writing application + status + user atomically (see getAfter checks).
+    // =========================================================
+    match /verificationConfig/{configId} {
+      // Signed-in users must read it to see the fee / where to pay. Not readable by signed-out visitors.
+      allow get: if isSignedIn() && configId == 'settings';
+      allow list: if false;
+      allow create, update: if isSuperAdmin() && configId == 'settings'
+        && incoming().keys().hasOnly(['enabled', 'feeAmount', 'currency', 'generalInstructions', 'methods', 'updatedBy', 'updatedAt'])
+        && incoming().enabled is bool
+        && incoming().feeAmount is number && incoming().feeAmount > 0 && incoming().feeAmount <= 1000000
+        && isValidString(incoming().currency, 3, 3)
+        && incoming().generalInstructions is string && incoming().generalInstructions.size() <= 1500
+        && incoming().methods is map
+        && incoming().methods.keys().hasOnly(['bkash', 'nagad', 'rocket'])
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /paidVerificationApplications/{appId} {
+      allow get: if isSignedIn() && (resource == null || existing().uid == request.auth.uid || canManagePaidVerification());
+      allow list: if isSignedIn() && (canManagePaidVerification() || resource.data.uid == request.auth.uid);
+
+      // Users create ONLY a 'payment_pending' claim for themselves, for exactly the configured fee,
+      // via an enabled method, together with their status pointer and the transaction lock (same batch).
+      allow create: if isVerified() && isValidId(appId)
+        && isOwner(incoming().uid)
+        && incoming().keys().hasOnly(['uid', 'username', 'displayName', 'method', 'transactionId', 'transactionKey', 'senderNumber', 'amount', 'currency', 'reference', 'status', 'history', 'createdAt', 'updatedAt'])
+        && incoming().status == 'payment_pending'
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && pvConfig().get('enabled', false) == true
+        && incoming().method in ['bkash', 'nagad', 'rocket']
+        && pvConfig().methods[incoming().method].get('enabled', false) == true
+        && incoming().amount == pvConfig().feeAmount
+        && incoming().currency == pvConfig().currency
+        && incoming().transactionId is string && incoming().transactionId.matches('^[A-Z0-9]{6,40}$')
+        && incoming().transactionKey == incoming().method + '__' + incoming().transactionId
+        && incoming().senderNumber is string && incoming().senderNumber.matches('^[+]?[0-9]{10,15}$')
+        && incoming().reference is string && incoming().reference.size() <= 300
+        && isValidString(incoming().username, 0, 40) && isValidString(incoming().displayName, 0, 80)
+        && incoming().history is list && incoming().history.size() == 1
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isVerified', false) != true
+        // "no open application" is enforced by the verificationStatus rule below (a user can only
+        // restart from none/rejected/revoked); this write must be paired with that status write.
+        && getAfter(pvStatusPath(request.auth.uid)).data.applicationId == appId
+        && getAfter(pvStatusPath(request.auth.uid)).data.status == 'payment_pending'
+        && existsAfter(/databases/$(database)/documents/paymentClaims/$(incoming().transactionKey));
+
+      // Staff transitions only. Payment fields (method, txn id, amount, sender…) are immutable.
+      allow update: if isSignedIn() && canManagePaidVerification()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'history', 'adminNote', 'rejectionReason', 'revokeReason', 'reviewedBy', 'revokedBy', 'reviewedAt', 'approvedAt', 'revokedAt', 'updatedAt'])
+        && incoming().updatedAt == request.time
+        && incoming().history is list && incoming().history.size() <= 50
+        && getAfter(pvStatusPath(existing().uid)).data.applicationId == appId
+        && getAfter(pvStatusPath(existing().uid)).data.status == incoming().status
+        && pvAuditOk(appId, incoming().status)
+        && (
+          (existing().status == 'payment_pending' && incoming().status == 'under_review'
+            && incoming().reviewedBy == request.auth.uid)
+          || (existing().status in ['payment_pending', 'under_review'] && incoming().status == 'verified'
+            && existing().uid != request.auth.uid          // no self-approval
+            && incoming().reviewedBy == request.auth.uid
+            && incoming().approvedAt == request.time && incoming().reviewedAt == request.time)
+          || (existing().status in ['payment_pending', 'under_review'] && incoming().status == 'rejected'
+            && incoming().reviewedBy == request.auth.uid
+            && incoming().reviewedAt == request.time
+            && isValidString(incoming().rejectionReason, 3, 500))
+          || (existing().status == 'verified' && incoming().status == 'revoked'
+            && incoming().revokedBy == request.auth.uid
+            && incoming().revokedAt == request.time
+            && isValidString(incoming().revokeReason, 3, 500))
+        );
+      allow delete: if false; // history is permanent
+    }
+
+    // One status pointer per user. Users may only (re)start a claim; staff move it forward.
+    match /verificationStatus/{uid} {
+      allow get: if isSignedIn() && (isOwner(uid) || canManagePaidVerification());
+      allow list: if isSignedIn() && canManagePaidVerification();
+      allow create, update: if isSignedIn() && isValidId(uid)
+        && incoming().keys().hasOnly(['uid', 'status', 'applicationId', 'updatedAt'])
+        && incoming().uid == uid
+        && incoming().updatedAt == request.time
+        && isValidId(incoming().applicationId)
+        && getAfter(/databases/$(database)/documents/paidVerificationApplications/$(incoming().applicationId)).data.uid == uid
+        && (
+          (isOwner(uid) && incoming().status == 'payment_pending'
+            && (resource == null || existing().status in ['rejected', 'revoked']))
+          || (canManagePaidVerification() && resource != null
+            && incoming().status in ['under_review', 'verified', 'rejected', 'revoked']
+            && incoming().applicationId == existing().applicationId)
+        );
+      allow delete: if false;
+    }
+
+    // Uniqueness lock: doc id == `${method}__${TXNID}`. Re-creating an existing id is an UPDATE → denied,
+    // which fails the whole submission batch atomically. Only Super Admin can release a lock.
+    match /paymentClaims/{claimId} {
+      allow get, list: if isSignedIn() && canManagePaidVerification();
+      allow create: if isVerified() && isValidId(claimId)
+        && isOwner(incoming().uid)
+        && incoming().keys().hasOnly(['uid', 'applicationId', 'method', 'createdAt'])
+        && incoming().createdAt == request.time
+        && incoming().method in ['bkash', 'nagad', 'rocket']
+        && getAfter(/databases/$(database)/documents/paidVerificationApplications/$(incoming().applicationId)).data.transactionKey == claimId
+        && getAfter(/databases/$(database)/documents/paidVerificationApplications/$(incoming().applicationId)).data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /profileViews/{viewId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().profileUid == request.auth.uid ||
+        existing().viewerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (resource.data.profileUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(viewId)
+        && incoming().viewerUid == request.auth.uid
+        && isValidId(incoming().profileUid)
+        && incoming().profileUid != request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // =========================================================
+    // Phase 07: Categories, Stores, Carts, Wishlists, Orders, Payments, Reviews & Reports
+    // =========================================================
+    // Prompt 07: Seller applications. One document per applicant (id == uid).
+    // Applicants can only create a pending application and read their own; staff decide.
+    match /sellerApplications/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isAccountStandingActive() && isOwner(uid)
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().acceptedSellerPolicy == true
+        && isValidString(incoming().storeName, 2, 80)
+        && isValidString(incoming().storeDescription, 10, 1000)
+        && incoming().createdAt == request.time;
+      // Re-apply after rejection only (back to pending); everything else is staff-only.
+      allow update: if isModAdmin() || isSuperAdmin() || (
+        isOwner(uid)
+        && existing().status == 'rejected'
+        && incoming().status == 'pending'
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'storeName', 'storeDescription', 'district', 'productCategories',
+          'contactPhone', 'contactEmail', 'businessType', 'acceptedSellerPolicy', 'displayName', 'username', 'updatedAt'
+        ])
+      );
+      allow delete: if false;
+    }
+
+    // Prompt 08: immutable history of monetization / advertising policy changes.
+    match /policyChangeHistory/{changeId} {
+      allow get, list: if isFinanceAdmin() || isAdAdmin() || isSuperAdmin();
+      allow create: if (isFinanceAdmin() || isAdAdmin() || isSuperAdmin())
+        && incoming().changedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /productCategories/{categoryId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /stores/{storeId} {
+      allow get, list: if true;
+      allow create: if isVerified() && isValidId(storeId)
+        && incoming().ownerId == request.auth.uid
+        && storeId == request.auth.uid
+        && isValidString(incoming().name, 2, 80)
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/sellerApplications/$(request.auth.uid))
+        && get(/databases/$(database)/documents/sellerApplications/$(request.auth.uid)).data.status == 'approved';
+      allow update: if isSignedIn() && isValidId(storeId) && (
+        isModAdmin() || (
+          existing().ownerId == request.auth.uid
+          && existing().status == 'active'
+          && incoming().ownerId == existing().ownerId
+          && incoming().status == existing().status
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'slug', 'description', 'logoUrl', 'coverUrl', 'district',
+            'contactPreference', 'contactPhone', 'contactEmail', 'updatedAt'
+          ])
+        ) || (
+          isVerified()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['ratingAvg', 'reviewsCount', 'totalSales', 'updatedAt'])
+          && incoming().get('ratingAvg', 0) >= 0
+          && incoming().get('ratingAvg', 0) <= 5
+          && incoming().get('reviewsCount', 0) >= existing().get('reviewsCount', 0)
+          && incoming().get('totalSales', 0) >= existing().get('totalSales', 0)
+          // Spark-mode client fallback may only move counters one step at a time (bounds abuse; full
+          // enforcement requires the Cloud Functions path, see docs/PROMPT_07_08_REPORT.md).
+          && incoming().get('reviewsCount', 0) <= existing().get('reviewsCount', 0) + 1
+          && incoming().get('totalSales', 0) <= existing().get('totalSales', 0) + 1
+        )
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /shoppingCarts/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId) && isValidId(userId)
+        && incoming().uid == request.auth.uid
+        && incoming().items is list
+        && incoming().items.size() <= 50
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwner(userId);
+    }
+
+    match /wishlists/{wishlistId} {
+      allow get: if isSignedIn() && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isAccountStandingActive() && isValidId(wishlistId)
+        && incoming().userId == request.auth.uid
+        && isValidId(incoming().productId)
+        && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().buyerId == request.auth.uid ||
+        existing().sellerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.buyerId == request.auth.uid ||
+        resource.data.sellerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerified() && isValidId(orderId)
+        && incoming().buyerId == request.auth.uid
+        && incoming().sellerId != request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().paymentStatus in ['pending_cod', 'awaiting_verification']
+        && incoming().totalAmount is number && incoming().totalAmount >= 0
+        // Price-integrity hardening (Spark has no server-side order function): totals must add up, and the first
+        // line must match the live listing price. Full multi-line verification is done by createMarketplaceOrder on Blaze.
+        && incoming().itemsSnapshot is list && incoming().itemsSnapshot.size() >= 1 && incoming().itemsSnapshot.size() <= 50
+        && incoming().subtotal is number && incoming().deliveryFee is number && incoming().deliveryFee >= 0
+        && incoming().totalAmount == incoming().subtotal + incoming().deliveryFee
+        && incoming().itemsSnapshot[0].quantity is number && incoming().itemsSnapshot[0].quantity >= 1
+        && incoming().itemsSnapshot[0].unitPrice == get(/databases/$(database)/documents/marketplaceListings/$(incoming().itemsSnapshot[0].productId)).data.price
+        && (incoming().itemsSnapshot.size() > 1
+            || incoming().subtotal == incoming().itemsSnapshot[0].unitPrice * incoming().itemsSnapshot[0].quantity)
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && isValidId(orderId) && (
+        isFinanceAdmin() || (
+          existing().buyerId == request.auth.uid
+          && existing().status in ['pending', 'confirmed']
+          && incoming().status == 'cancelled'
+          && incoming().paymentStatus == existing().paymentStatus
+          && incoming().totalAmount == existing().totalAmount
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancelReason', 'updatedAt'])
+        ) || (
+          existing().sellerId == request.auth.uid
+          && incoming().buyerId == existing().buyerId
+          && incoming().sellerId == existing().sellerId
+          && incoming().totalAmount == existing().totalAmount
+          && incoming().paymentStatus == existing().paymentStatus
+          && incoming().status in ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled']
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sellerNote', 'trackingCode', 'cancelReason', 'updatedAt'])
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /orderItems/{itemId} {
+      allow get: if isSignedIn() && (
+        existing().buyerId == request.auth.uid ||
+        existing().sellerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.buyerId == request.auth.uid ||
+        resource.data.sellerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerified() && isValidId(itemId)
+        && incoming().buyerId == request.auth.uid
+        && incoming().quantity is number && incoming().quantity > 0
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && (
+        existing().buyerId == request.auth.uid ||
+        existing().sellerId == request.auth.uid ||
+        isFinanceAdmin() ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.buyerId == request.auth.uid ||
+        resource.data.sellerId == request.auth.uid ||
+        isFinanceAdmin() ||
+        isAdmin()
+      );
+      allow create: if isVerified() && isValidId(paymentId)
+        && incoming().buyerId == request.auth.uid
+        && incoming().providerVerified == false
+        && incoming().status in ['pending_cod', 'awaiting_verification']
+        && incoming().createdAt == request.time;
+      allow update: if isFinanceAdmin();
+      allow delete: if false;
+    }
+
+    match /productReviews/{reviewId} {
+      allow get, list: if true;
+      allow create: if isVerified() && isValidId(reviewId)
+        && incoming().reviewerId == request.auth.uid
+        && isValidId(incoming().orderId)
+        && isValidId(incoming().productId)
+        && incoming().rating is number && incoming().rating >= 1 && incoming().rating <= 5
+        && incoming().isVerifiedPurchase == true
+        && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
+        && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.buyerId == request.auth.uid
+        && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == 'delivered'
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isModAdmin() || (
+          incoming().diff(existing()).affectedKeys().hasOnly(['helpfulUserIds', 'helpfulCount', 'updatedAt'])
+          && incoming().helpfulUserIds is list
+          && incoming().helpfulCount is number && incoming().helpfulCount >= 0
+        )
+      );
+      allow delete: if isSignedIn() && (existing().reviewerId == request.auth.uid || isModAdmin());
+    }
+
+    match /marketplaceReports/{reportId} {
+      allow get, list: if isModAdmin() || isSupportAdmin() || (isSignedIn() && resource.data.reporterId == request.auth.uid);
+      allow create: if isSignedIn() && isAccountStandingActive() && isValidId(reportId)
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time;
+      allow update: if isModAdmin() || isSupportAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    // =========================================================
+    // Phase 13: Multi-Cloud Storage, Backups, Retention & Disaster Recovery
+    // SECURITY INVARIANT: Never store API keys/secrets in storageProviders.
+    // =========================================================
+    function hasNoSecretFields(data) {
+      return !data.keys().hasAny(['secretAccessKey', 'accessKeyId', 'apiKey', 'privateKey', 'serviceAccountJson', 'token', 'password']);
+    }
+
+    match /storageProviders/{providerId} {
+      // Signed-in upload clients need non-secret active provider metadata (bucket/endpoint/workerBrokerUrl).
+      allow get, list: if isSignedIn();
+      allow create, update: if isFullAdmin() && isValidId(providerId) && hasNoSecretFields(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    match /mediaAssets/{assetId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().ownerUid == request.auth.uid ||
+        isAdmin() ||
+        existing().mediaCategory in ['reel', 'post_video', 'image']
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerified() && isValidId(assetId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          existing().ownerUid == request.auth.uid
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'primaryUrl', 'sourceDocId', 'lifecycleStatus', 'backupProvider', 'backupObjectKey',
+            'backupStatus', 'errorMessage', 'integrityVerified', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isFullAdmin();
+    }
+
+    match /backupJobs/{jobId} {
+      allow get: if isSignedIn() && (
+        resource == null ||
+        existing().ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerified() && isValidId(jobId)
+        && (incoming().ownerUid == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin();
+      allow delete: if isFullAdmin();
+    }
+
+    match /retentionSettings/{settingId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isFullAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    match /backupAuditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && incoming().actorUid == request.auth.uid && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /recoveryOperations/{opId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    match /databaseSnapshots/{snapId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && incoming().exportedByUid == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isFullAdmin();
+    }
+
+    // =========================================================
+    // Admin API Provider Management (Zero Secret Keys Stored)
+    // =========================================================
+    // SECURITY (B1): paid providers (those needing billing approval) can only be approved by a Super Admin
+    // and can never be made the active provider unless that approval is already stored.
+    function paidApprovalAllowed(data) {
+      return data.get('requiresBillingApproval', false) != true
+        || data.get('billingApprovedByAdmin', false) != true
+        || isSuperAdmin()
+        || (resource != null && resource.data.get('billingApprovedByAdmin', false) == true);
+    }
+
+    function activeProviderIsApproved(data) {
+      return !(data.get('activeProviderKey', '') in ['agora', '100ms', 'gcs', 'cloudflare_stream'])
+        || (exists(/databases/$(database)/documents/apiProviders/$(data.activeProviderId))
+            && get(/databases/$(database)/documents/apiProviders/$(data.activeProviderId)).data.get('billingApprovedByAdmin', false) == true);
+    }
+
+    match /apiProviders/{providerId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isFullAdmin() && isValidId(providerId) && hasNoSecretFields(incoming()) && paidApprovalAllowed(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    match /apiProviderActive/{categoryId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isFullAdmin() && isValidId(categoryId) && hasNoSecretFields(incoming()) && activeProviderIsApproved(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    match /apiUsageRecords/{recordId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isFullAdmin() && isValidId(recordId);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /apiErrorLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId);
+      allow update, delete: if isSuperAdmin();
+    }
+  }
+}

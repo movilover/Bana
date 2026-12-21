@@ -94,6 +94,8 @@ export interface PlatformSettings {
   allowEmailPasswordSignIn?: boolean;
   requireEmailVerification?: boolean;
   enableReels: boolean;
+  /** Story-based Highlights. OFF unless explicitly true; needs matching Firestore rules before activation. */
+  enableStoryHighlights?: boolean;
   enableMarketplace: boolean;
   enableCalling: boolean;
   enableMessaging?: boolean;
@@ -601,6 +603,8 @@ export interface CreatorApplication {
 export interface MonetizationPolicy {
   id: string;
   monetizationEnabled: boolean;
+  /** Creator revenue share is OFF until an authorised admin enables it AND sets the percentages. */
+  revenueShareEnabled?: boolean;
   creatorSharePct: number;
   platformSharePct: number;
   minFollowers: number;

@@ -13,7 +13,7 @@ export interface ReactionMeta {
 
 export const REACTIONS: ReactionMeta[] = [
   { type: 'like', label: 'Like', emoji: '👍', textColor: 'text-brand' },
-  { type: 'love', label: 'Love', emoji: '❤️', textColor: 'text-[#F33E58]' },
+  { type: 'love', label: 'Love', emoji: '❤️', textColor: 'text-danger-fg' },
   { type: 'care', label: 'Care', emoji: '🥰', textColor: 'text-amber-500' },
   { type: 'haha', label: 'Haha', emoji: '😂', textColor: 'text-amber-500' },
   { type: 'wow', label: 'Wow', emoji: '😮', textColor: 'text-amber-500' },

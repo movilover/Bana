@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { buildShareUrl } from '@/src/lib/shareUrl';
 import { useFeedHides } from '@/src/lib/feedHides';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -638,7 +639,7 @@ function ReelSlide({
             aria-label={captionsEnabled ? 'Disable captions' : 'Enable captions'}
             title={captionsEnabled ? 'Captions On' : 'Captions Off'}
             className={`h-10 w-10 rounded-full backdrop-blur-sm flex items-center justify-center transition-colors ${
-              captionsEnabled ? 'bg-brand text-white' : 'bg-black/40 text-white'
+              captionsEnabled ? 'bg-brand-solid text-white' : 'bg-black/40 text-white'
             }`}
           >
             <Subtitles className="w-4 h-4" />
@@ -689,7 +690,7 @@ function ReelSlide({
               type="button"
               onClick={() => onToggleFollow(reel.authorId, false)}
               aria-label={`Follow ${reel.authorUsername}`}
-              className="absolute -bottom-2 left-1/2 -translate-x-1/2 h-6 w-6 rounded-full bg-brand text-white flex items-center justify-center shadow ring-2 ring-black/60"
+              className="absolute -bottom-2 left-1/2 -translate-x-1/2 h-6 w-6 rounded-full bg-brand-solid text-white flex items-center justify-center shadow ring-2 ring-black/60"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -707,7 +708,7 @@ function ReelSlide({
           <span className="h-11 w-11 flex items-center justify-center active:scale-90 transition drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)]">
             <Heart
               key={userReaction ? 'liked' : 'idle'}
-              className={`w-7 h-7 ${userReaction ? 'fill-[#ff3b5c] text-[#ff3b5c] bana-react-bounce' : 'text-white'}`}
+              className={`w-7 h-7 ${userReaction ? 'fill-danger-fg text-danger-fg bana-react-bounce' : 'text-white'}`}
             />
           </span>
           <span className="text-[12px] font-semibold tabular-nums drop-shadow">{formatCompactNumber(likesCount)}</span>
@@ -824,7 +825,7 @@ function ReelSlide({
                     onClick={() => switchQualitySource(reel.videoUrl, 'Primary')}
                     className={`px-2 py-1 rounded-lg text-[11px] font-medium ${
                       selectedSrcUrl === reel.videoUrl
-                        ? 'bg-brand text-white'
+                        ? 'bg-brand-solid text-white'
                         : 'bg-white/10 text-white/80 hover:bg-white/15'
                     }`}
                   >
@@ -836,7 +837,7 @@ function ReelSlide({
                       onClick={() => switchQualitySource(reel.backupVideoUrl!, 'Backup Mirror')}
                       className={`px-2 py-1 rounded-lg text-[11px] font-medium ${
                         selectedSrcUrl === reel.backupVideoUrl
-                          ? 'bg-brand text-white'
+                          ? 'bg-brand-solid text-white'
                           : 'bg-white/10 text-white/80 hover:bg-white/15'
                       }`}
                     >
@@ -850,7 +851,7 @@ function ReelSlide({
                       onClick={() => switchQualitySource(v.url, v.label)}
                       className={`px-2 py-1 rounded-lg text-[11px] font-medium ${
                         selectedSrcUrl === v.url
-                          ? 'bg-brand text-white'
+                          ? 'bg-brand-solid text-white'
                           : 'bg-white/10 text-white/80 hover:bg-white/15'
                       }`}
                     >
@@ -875,7 +876,7 @@ function ReelSlide({
                       onClick={() => setPlaybackRate(r)}
                       aria-pressed={playbackRate === r}
                       className={`px-2 py-1 rounded-lg text-[11px] font-medium ${
-                        playbackRate === r ? 'bg-brand text-white' : 'bg-white/10 text-white/80 hover:bg-white/15'
+                        playbackRate === r ? 'bg-brand-solid text-white' : 'bg-white/10 text-white/80 hover:bg-white/15'
                       }`}
                     >
                       {r === 1 ? 'Normal' : `${r}x`}
@@ -911,7 +912,7 @@ function ReelSlide({
               <button
                 type="button"
                 onClick={() => {
-                  const link = `${window.location.origin}/reels?reel=${reel.id}`;
+                  const link = buildShareUrl(window.location.origin, import.meta.env.BASE_URL, `/reels?reel=${encodeURIComponent(reel.id)}`);
                   if (navigator.clipboard?.writeText) {
                     navigator.clipboard
                       .writeText(link)
@@ -1006,7 +1007,7 @@ function ReelSlide({
               className={`shrink-0 h-8 px-3.5 rounded-full text-xs font-semibold transition-colors ${
                 isFollowingCreator
                   ? 'border border-white/60 bg-white/10 text-white'
-                  : 'bg-brand hover:bg-brand-hover text-white'
+                  : 'bg-brand-solid hover:bg-brand-solid-hover text-white'
               }`}
             >
               {isFollowingCreator ? 'Following' : 'Follow'}
@@ -1073,7 +1074,7 @@ function ReelSlide({
       {/* Scrubbable progress: thin visible track, 24px invisible touch area */}
       <div className="absolute inset-x-0 bottom-0 z-20 h-6">
         <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/25 pointer-events-none">
-          <div className="h-full bg-brand" style={{ width: `${progressPct}%` }} />
+          <div className="h-full bg-brand-solid" style={{ width: `${progressPct}%` }} />
         </div>
         <input
           type="range"
@@ -1483,7 +1484,7 @@ export function ReelsPage() {
                 ) : (
                   <Link
                     to="/login"
-                    className="h-9 px-3.5 rounded-full bg-brand text-white text-xs font-semibold inline-flex items-center"
+                    className="h-9 px-3.5 rounded-full bg-brand-solid text-white text-xs font-semibold inline-flex items-center"
                   >
                     Sign in
                   </Link>
@@ -1507,7 +1508,7 @@ export function ReelsPage() {
                     }
                     setUploadOpen(true);
                   }}
-                  className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-brand hover:bg-brand-hover text-white text-xs font-semibold shadow transition-colors"
+                  className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold shadow transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" /> Upload
                 </button>
@@ -1559,7 +1560,7 @@ export function ReelsPage() {
                       if (requestedReelId) setSearchParams({});
                     }}
                     className={`h-8 rounded-full text-[13px] font-semibold whitespace-nowrap transition-all duration-200 ${
-                      active ? 'bg-brand text-white shadow-md' : 'text-white/85 hover:text-white hover:bg-white/10'
+                      active ? 'bg-brand-solid text-white shadow-md' : 'text-white/85 hover:text-white hover:bg-white/10'
                     }`}
                   >
                     <span className="inline-flex items-center justify-center gap-1.5">
@@ -1615,7 +1616,7 @@ export function ReelsPage() {
                 <button
                   type="button"
                   onClick={() => (firebaseUser ? setUploadOpen(true) : openAuthModal('Sign in to upload a Reel.'))}
-                  className="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors"
+                  className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold transition-colors"
                 >
                   Upload Reel
                 </button>

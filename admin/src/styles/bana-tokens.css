@@ -1,0 +1,53 @@
+/*
+ * BANA design tokens — single source for the User Site and the Admin panel
+ * (admin/src/styles/bana-tokens.css is a byte-identical copy, enforced by tests/verification/design-tokens.logic.test.mjs).
+ *
+ * Contrast (WCAG 2.1 AA) is enforced by the same test:
+ *   light: white on brand-solid / success / danger >= 4.5, muted text (neutral-500) on white >= 4.5
+ *   dark : white on brand-solid >= 4.5, brand text and danger-fg and muted text on the dark page >= 4.5
+ * `brand-solid` is for FILLS that carry white text; `brand` is for brand-colored TEXT/borders/rings.
+ */
+@theme {
+  --color-brand: #0866FF;
+  --color-brand-hover: #0757D6;
+  --color-brand-solid: #0866FF;
+  --color-brand-solid-hover: #0757D6;
+  --color-success: #1E7F37;
+  --color-danger: #D91F40;
+  --color-danger-fg: #D91F40;
+  --color-neutral-50: #F8FAFD;
+  --color-neutral-100: #F3F6FA;
+  --color-neutral-200: #E3E9F2;
+  --color-neutral-300: #CBD5E1;
+  --color-neutral-500: #5E6A82;
+  --color-neutral-800: #222E44;
+  --color-neutral-900: #172033;
+  --color-neutral-950: #0B1220;
+}
+
+.dark {
+  --color-brand: #4C8DFF;
+  --color-brand-hover: #7AA9FF;
+  --color-brand-solid: #2B66DB;
+  --color-brand-solid-hover: #2557C0;
+  --color-danger-fg: #FF6B84;
+  --color-neutral-500: #8C97AB;
+}
+
+@layer base {
+  /* Visible keyboard focus everywhere; components may still refine it. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  /* Respect the user's motion preference (skeleton shimmer, reaction pops, transitions). */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

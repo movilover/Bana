@@ -655,7 +655,7 @@ export function StoryCarousel({
                   <Check className="w-5 h-5" />
                 </span>
               ) : (
-                <span className="relative h-10 w-10 rounded-full bg-brand text-white border-[3px] border-white dark:border-neutral-900 flex items-center justify-center">
+                <span className="relative h-10 w-10 rounded-full bg-brand-solid text-white border-[3px] border-white dark:border-neutral-900 flex items-center justify-center">
                   <Plus className="w-5 h-5" />
                 </span>
               )}
@@ -712,7 +712,7 @@ export function StoryCarousel({
               <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/70 pointer-events-none" />
               <div
                 className={`absolute top-2 left-2 h-10 w-10 rounded-full p-[2.5px] ${
-                  isViewed ? 'bg-neutral-400' : 'bg-brand'
+                  isViewed ? 'bg-neutral-400' : 'bg-brand-solid'
                 }`}
               >
                 <div className="h-full w-full rounded-full p-[1.5px] bg-white dark:bg-neutral-900 overflow-hidden">

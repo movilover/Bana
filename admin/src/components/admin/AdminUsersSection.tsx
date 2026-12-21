@@ -215,7 +215,7 @@ export function AdminUsersSection({
                           <span className="font-semibold text-neutral-900 dark:text-neutral-100">
                             {u.displayName}
                           </span>
-                          {u.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-[#1877F2]" />}
+                          {u.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-brand" />}
                           {u.isCreator && (
                             <span className="text-[10px] font-mono font-semibold text-indigo-600 dark:text-indigo-400">
                               · Creator
@@ -356,7 +356,7 @@ export function AdminUsersSection({
                 <div>
                   <h3 className="font-display font-bold text-base flex items-center gap-1.5">
                     {inspectUser.displayName}
-                    {inspectUser.isVerified && <ShieldCheck className="w-4 h-4 text-[#1877F2]" />}
+                    {inspectUser.isVerified && <ShieldCheck className="w-4 h-4 text-brand" />}
                   </h3>
                   <p className="text-neutral-500 font-mono text-[11px]">
                     @{inspectUser.username} · {inspectUser.id}
@@ -506,7 +506,7 @@ export function AdminUsersSection({
                 <button
                   type="button"
                   onClick={() => setInspectUser(null)}
-                  className="px-4 py-2 rounded-xl bg-[#1877F2] text-white font-semibold"
+                  className="px-4 py-2 rounded-xl bg-brand-solid text-white font-semibold"
                 >
                   Done
                 </button>

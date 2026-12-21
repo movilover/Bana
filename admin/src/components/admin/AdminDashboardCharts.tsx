@@ -38,7 +38,7 @@ export function AdminBarChart({
               <span className="w-28 shrink-0 truncate text-neutral-600 dark:text-neutral-400">{d.label}</span>
               <div className="flex-1 h-3 rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#1877F2]"
+                  className="h-full rounded-full bg-brand-solid"
                   style={{ width: `${Math.max(d.value > 0 ? 2 : 0, (d.value / max) * 100)}%` }}
                 />
               </div>
@@ -88,11 +88,11 @@ export function AdminTrendChart({
         <p className="text-xs text-neutral-500 py-8 text-center">{emptyText}</p>
       ) : (
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto" role="img" aria-label={title}>
-          <path d={area} className="fill-[#1877F2]/10" />
-          <path d={line} fill="none" stroke="#1877F2" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={area} className="fill-brand-solid/10" />
+          <path d={line} fill="none" className="stroke-brand-solid" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {pts.map((p) => (
             <g key={p.label}>
-              <circle cx={p.x} cy={p.y} r={3} fill="#1877F2" />
+              <circle cx={p.x} cy={p.y} r={3} className="fill-brand-solid" />
               <text x={p.x} y={p.y - 7} textAnchor="middle" className="fill-neutral-600 dark:fill-neutral-300" fontSize={8}>
                 {p.value}
               </text>

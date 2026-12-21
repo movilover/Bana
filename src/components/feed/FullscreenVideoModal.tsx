@@ -167,7 +167,7 @@ export function FullscreenVideoModal({
               onClick={onBoost}
               className="flex flex-col items-center gap-1"
             >
-              <span className="h-11 w-11 rounded-full bg-brand text-white flex items-center justify-center shadow-lg">
+              <span className="h-11 w-11 rounded-full bg-brand-solid text-white flex items-center justify-center shadow-lg">
                 <Zap className="w-5 h-5" />
               </span>
               <span className="text-[11px] font-medium">Boost</span>

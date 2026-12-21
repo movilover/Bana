@@ -242,7 +242,7 @@ export function GroupChatPanel({
           type="button"
           disabled={initializing}
           onClick={handleInitOrJoinChat}
-          className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+          className="px-5 py-2.5 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-50"
         >
           {initializing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
           {convId ? 'Enter Group Chat' : 'Launch Group Chat Room'}
@@ -296,7 +296,7 @@ export function GroupChatPanel({
                     <div
                       className={`rounded-2xl px-3.5 py-2 text-xs ${
                         mine
-                          ? 'bg-brand text-white'
+                          ? 'bg-brand-solid text-white'
                           : 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-neutral-100'
                       }`}
                     >
@@ -437,7 +437,7 @@ export function GroupChatPanel({
             <button
               type="submit"
               disabled={!textInput.trim()}
-              className="h-10 px-4 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"
+              className="h-10 px-4 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"
             >
               <Send className="w-3.5 h-3.5" /> Send
             </button>

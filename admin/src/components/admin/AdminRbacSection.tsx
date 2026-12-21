@@ -145,7 +145,7 @@ export function AdminRbacSection({
               Enforced across UI modules, Firestore security rules, and Cloud Functions. Only Super Admins can modify admin assignments.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[#1877F2]">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-brand">
             <ShieldCheck className="w-4 h-4" />
             {claimsAdminRole ? `Custom Claim: ${claimsAdminRole}` : `Session Role: ${adminRole}`}
           </span>
@@ -203,7 +203,7 @@ export function AdminRbacSection({
               <p className="text-neutral-500">{ADMIN_ROLE_DEFINITIONS[roleType]?.summary}</p>
               <button
                 type="submit"
-                className="px-4 h-9 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white font-semibold shrink-0"
+                className="px-4 h-9 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white font-semibold shrink-0"
               >
                 Assign Admin Role
               </button>
@@ -393,7 +393,7 @@ function BootstrapPanel({ currentUid, adminRolesList, onWriteAudit, onNotifyActi
         <li>Bootstrap e-mail access: <b>{disabled === null ? 'unknown' : disabled ? 'disabled' : 'active'}</b></li>
       </ul>
       <div className="flex flex-wrap gap-2">
-        {!myRecord && <button type="button" disabled={busy} onClick={() => void createMyRecord()} className="px-3 py-1.5 rounded-lg bg-[#1877F2] text-white text-xs font-semibold disabled:opacity-50">Create my Super Admin record</button>}
+        {!myRecord && <button type="button" disabled={busy} onClick={() => void createMyRecord()} className="px-3 py-1.5 rounded-lg bg-brand-solid text-white text-xs font-semibold disabled:opacity-50">Create my Super Admin record</button>}
         {disabled === false && (
           <button type="button" disabled={busy || !myRecord} onClick={() => onAskConfirm({
             title: 'Disable bootstrap e-mail access?', description: 'The hardcoded e-mail will stop being a Super Admin. Your own Super Admin record keeps full access. You can re-enable it here or from the Firebase console.',

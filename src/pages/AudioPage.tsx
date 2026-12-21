@@ -217,7 +217,7 @@ export function AudioPage() {
               <button
                 type="button"
                 onClick={startUsing}
-                className="h-12 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors"
+                className="h-12 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors"
               >
                 <Music2 className="w-4 h-4" /> Use Audio
               </button>

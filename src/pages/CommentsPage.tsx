@@ -529,7 +529,7 @@ export function CommentsPage() {
               type="submit"
               disabled={sending || !text.trim()}
               aria-label="Send comment"
-              className="h-11 w-11 rounded-full bg-brand hover:bg-brand-hover text-white flex items-center justify-center disabled:opacity-40 transition-colors"
+              className="h-11 w-11 rounded-full bg-brand-solid hover:bg-brand-solid-hover text-white flex items-center justify-center disabled:opacity-40 transition-colors"
             >
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             </button>

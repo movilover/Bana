@@ -90,7 +90,7 @@ export function CommunityReportDialog({ open, targetType, targetId, communityId,
           type="button"
           onClick={submit}
           disabled={busy}
-          className="w-full h-10 rounded-xl bg-brand text-white text-xs font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2"
+          className="w-full h-10 rounded-xl bg-brand-solid text-white text-xs font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2"
         >
           {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Submit report
         </button>

@@ -86,7 +86,7 @@ export function AdminNotificationsSection({
         className="space-y-3 text-xs"
       >
         <h2 className="font-display font-bold text-lg flex items-center gap-2">
-          <Bell className="w-5 h-5 text-[#1877F2]" />
+          <Bell className="w-5 h-5 text-brand" />
           Send Official Admin Notification
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -142,7 +142,7 @@ export function AdminNotificationsSection({
         <button
           type="submit"
           disabled={sending}
-          className="px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] disabled:opacity-60 text-white font-semibold"
+          className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover disabled:opacity-60 text-white font-semibold"
         >
           {sending ? 'Sending…' : 'Send Notification'}
         </button>
@@ -189,7 +189,7 @@ export function AdminAuditLogsSection({ auditLogs }: { auditLogs: any[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-display font-bold text-lg flex items-center gap-2">
-            <History className="w-5 h-5 text-[#1877F2]" />
+            <History className="w-5 h-5 text-brand" />
             Immutable Admin Activity & Security Logs ({filtered.length} / {auditLogs.length})
           </h2>
           <p className="text-neutral-500">

@@ -160,7 +160,7 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={loading || platformSettings.allowEmailPasswordSignIn === false}
-          className="w-full h-11 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover disabled:opacity-60 flex items-center justify-center gap-2 transition-colors"
+          className="w-full h-11 rounded-xl bg-brand-solid text-white text-sm font-semibold hover:bg-brand-solid-hover disabled:opacity-60 flex items-center justify-center gap-2 transition-colors"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
           Sign In
@@ -370,7 +370,7 @@ export function RegisterPage() {
         <button
           type="submit"
           disabled={loading || platformSettings.registrationOpen === false || platformSettings.allowEmailPasswordSignIn === false}
-          className="w-full h-11 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover disabled:opacity-60 flex items-center justify-center gap-2 transition-colors"
+          className="w-full h-11 rounded-xl bg-brand-solid text-white text-sm font-semibold hover:bg-brand-solid-hover disabled:opacity-60 flex items-center justify-center gap-2 transition-colors"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
           Create BANA Account
@@ -434,7 +434,7 @@ export function ForgotPasswordPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-11 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover disabled:opacity-60 transition-colors"
+            className="w-full h-11 rounded-xl bg-brand-solid text-white text-sm font-semibold hover:bg-brand-solid-hover disabled:opacity-60 transition-colors"
           >
             {loading ? 'Sending...' : 'Send Reset Link'}
           </button>

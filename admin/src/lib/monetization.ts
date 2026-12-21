@@ -16,6 +16,7 @@ import type { User as FirebaseAuthUser } from 'firebase/auth';
 import { db } from '@/src/firebase';
 import { invokeCloudFunction } from '@/src/lib/firebasePlan';
 import { fetchLiveFollowCounts } from '@/src/lib/socialCounts';
+import type { EligibilityEvaluation } from '@/src/lib/monetizationRules';
 import { getDocsWithIndexFallback, sortByCreatedAtDesc } from '@/src/lib/firestoreQuery';
 import type {
   BanaUser,
@@ -31,21 +32,27 @@ import type {
   PayoutRequest,
 } from '@/src/types/bana';
 
+/**
+ * Fail-closed baseline. NOTHING here is a business decision: the program is OFF, revenue sharing is
+ * DISABLED with no percentage, and no payout minimum or payout method is invented. An authorised admin
+ * must configure all of these (Admin -> Monetization). Stored policy documents override this baseline.
+ */
 export const DEFAULT_MONETIZATION_POLICY: MonetizationPolicy = {
   id: 'default',
-  monetizationEnabled: true,
-  creatorSharePct: 55,
-  platformSharePct: 45,
-  minFollowers: 1000,
-  minPayoutUsd: 10,
+  monetizationEnabled: false,
+  revenueShareEnabled: false,
+  creatorSharePct: 0,
+  platformSharePct: 0,
+  minFollowers: 0,
+  minPayoutUsd: 0,
   qualifiedViewMinSeconds: 5,
   requireEmailVerified: true,
   requireOriginalContent: true,
   requireAdultAge: true,
-  eligibleRegions: ['Bangladesh', 'Global'],
-  payoutMethodsEnabled: ['bKash', 'Nagad', 'Bank Transfer'],
+  eligibleRegions: ['Global'],
+  payoutMethodsEnabled: [],
   policySummary:
-    'Creators who reach at least 1,000 genuine followers, publish original content, verify their account, meet the 18+ legal age requirement, and maintain good community standing may apply for BANA Creator Monetization. Approval is reviewed by BANA administrators and revenue share is governed by active platform monetization policies.',
+    'Creator monetization requirements are set by BANA administrators and shown in your eligibility checklist. Approval is reviewed by BANA administrators. No income is guaranteed.',
   adPoolCpmUsd: 0,
 };
 
@@ -110,6 +117,7 @@ export async function fetchMonetizationPolicy(): Promise<MonetizationPolicy> {
 
     return base;
   } catch {
+    // Fail closed: an unreadable policy means the program is OFF (see DEFAULT_MONETIZATION_POLICY).
     return DEFAULT_MONETIZATION_POLICY;
   }
 }
@@ -123,8 +131,10 @@ export function computeEligibilityDeterministic(params: {
   reelsCount: number;
   policy: MonetizationPolicy;
   application: CreatorApplication | null;
+  /** Phase 02: when a published rule set exists its evaluation REPLACES the legacy followers check. */
+  ruleEvaluation?: EligibilityEvaluation | null;
 }): CreatorEligibilityRecord {
-  const { uid, profile, settings, firebaseUser, postsCount, reelsCount, policy, application } = params;
+  const { uid, profile, settings, firebaseUser, postsCount, reelsCount, policy, application, ruleEvaluation } = params;
   const followersCount = Number(profile.followersCount || 0);
   const currentYear = new Date().getFullYear();
   const isAdult = settings?.birthYear
@@ -144,7 +154,18 @@ export function computeEligibilityDeterministic(params: {
   const policyCompliant = isGoodStanding && !profile.messagingRestricted;
 
   const outstanding: string[] = [];
-  if (followersCount < policy.minFollowers) {
+  if (ruleEvaluation) {
+    if (ruleEvaluation.status === 'program_off') outstanding.push('The monetization program is currently switched off');
+    else if (ruleEvaluation.status === 'no_criteria') outstanding.push('The monetization program has no active requirements yet');
+    else if (ruleEvaluation.status !== 'eligible') {
+      ruleEvaluation.criteria
+        .filter((c) => c.enabled && (c.result === 'fail' || c.result === 'unknown'))
+        .forEach((c) => outstanding.push(c.reason));
+      if (ruleEvaluation.criteria.every((c) => !c.enabled || c.result === 'pass') && ruleEvaluation.status === 'not_eligible') {
+        outstanding.push(`Eligibility rule not met: ${ruleEvaluation.logic}`);
+      }
+    }
+  } else if (followersCount < policy.minFollowers) {
     outstanding.push(`Reach at least ${policy.minFollowers.toLocaleString()} genuine followers`);
   }
   if (policy.requireAdultAge && !isAdult) {
@@ -182,9 +203,11 @@ export function computeEligibilityDeterministic(params: {
     monetizationStatus = 'approved';
   }
 
+  // With a published rule set, ITS master switch governs (ruleEvaluation.status === 'program_off' is already
+  // listed in `outstanding`); the legacy flag only governs the legacy path.
   const eligibleToApply =
     outstanding.length === 0 &&
-    policy.monetizationEnabled &&
+    (ruleEvaluation ? true : policy.monetizationEnabled) &&
     (!application || application.status === 'rejected');
 
   return {
@@ -212,6 +235,7 @@ export async function evaluateCreatorEligibilityClientOrServer(params: {
   reelsCount: number;
   policy: MonetizationPolicy;
   application: CreatorApplication | null;
+  ruleEvaluation?: EligibilityEvaluation | null;
 }): Promise<CreatorEligibilityRecord> {
   try {
     const res = await invokeCloudFunction<Record<string, never>, CreatorEligibilityRecord>(
@@ -219,6 +243,15 @@ export async function evaluateCreatorEligibilityClientOrServer(params: {
       {}
     );
     if (res && res.uid) {
+      // A server that predates the rule set knows nothing about it: never let it grant eligibility the rule set denies.
+      const re = params.ruleEvaluation;
+      if (re && re.status !== 'eligible' && res.eligibleToApply) {
+        return {
+          ...res,
+          eligibleToApply: false,
+          outstandingRequirements: [...(res.outstandingRequirements || []), ...re.criteria.filter((c) => c.enabled && c.result !== 'pass').map((c) => c.reason)],
+        };
+      }
       return res;
     }
   } catch {
@@ -572,7 +605,7 @@ export async function fetchCreatorLedgerData(uid: string): Promise<{
 // Prompt 08 — Policy change history (immutable; historical earnings untouched)
 // =========================================================================
 const POLICY_TRACKED_KEYS_MONETIZATION = [
-  'monetizationEnabled', 'creatorSharePct', 'platformSharePct', 'minFollowers', 'minPayoutUsd',
+  'monetizationEnabled', 'revenueShareEnabled', 'creatorSharePct', 'platformSharePct', 'minFollowers', 'minPayoutUsd',
   'qualifiedViewMinSeconds', 'requireEmailVerified', 'requireOriginalContent', 'requireAdultAge',
   'eligibleRegions', 'payoutMethodsEnabled', 'policySummary', 'programTerms', 'contentRequirements', 'adPoolCpmUsd',
 ];
@@ -618,6 +651,8 @@ export async function savePolicyWithHistory(params: {
   const ref = doc(db, params.collectionName, params.policyId);
   // The diff is computed against the STORED document inside the transaction (not the admin's
   // possibly stale in-memory copy), so concurrent edits can never produce a wrong before/after record.
+  // The policy write AND its immutable history record commit in ONE transaction: a failure can
+  // never leave a changed policy without history (audit MON-07).
   const result = await runTransaction(db, async (tx) => {
     const cur = await tx.get(ref);
     const stored: Record<string, any> = cur.exists() ? (cur.data() as Record<string, any>) : params.before;
@@ -629,21 +664,19 @@ export async function savePolicyWithHistory(params: {
       { ...params.next, id: params.policyId, policyVersion: nextVersion, updatedBy: params.adminUid, updatedAt: serverTimestamp() },
       { merge: true }
     );
-    return { version: nextVersion, diff: d };
+    tx.set(doc(collection(db, 'policyChangeHistory')), {
+      policyType: params.policyType,
+      policyId: params.policyId,
+      version: nextVersion,
+      changedBy: params.adminUid,
+      changedByName: params.adminName || '',
+      changedFields: d.changedFields,
+      before: d.before,
+      after: d.after,
+      reason,
+      createdAt: serverTimestamp(),
+    });
+    return { version: nextVersion };
   });
-  if (!result) return null;
-
-  await addDoc(collection(db, 'policyChangeHistory'), {
-    policyType: params.policyType,
-    policyId: params.policyId,
-    version: result.version,
-    changedBy: params.adminUid,
-    changedByName: params.adminName || '',
-    changedFields: result.diff.changedFields,
-    before: result.diff.before,
-    after: result.diff.after,
-    reason,
-    createdAt: serverTimestamp(),
-  });
-  return result.version;
+  return result ? result.version : null;
 }

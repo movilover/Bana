@@ -207,7 +207,7 @@ export function VoiceRecorder({
 
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-  const ringBtn = 'relative h-16 w-16 rounded-full bg-brand text-white flex items-center justify-center shadow-lg shadow-brand/30 hover:bg-brand-hover active:scale-95 transition';
+  const ringBtn = 'relative h-16 w-16 rounded-full bg-brand-solid text-white flex items-center justify-center shadow-lg shadow-brand/30 hover:bg-brand-solid-hover active:scale-95 transition';
 
   return (
     <div className="rounded-3xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 space-y-3 shadow-sm">
@@ -251,7 +251,7 @@ export function VoiceRecorder({
           </div>
           <div className="flex items-center justify-center gap-[3px] h-12" aria-hidden="true">
             {liveBars.map((v, i) => (
-              <span key={i} className="w-[3px] rounded-full bg-brand transition-[height] duration-100" style={{ height: `${v}%` }} />
+              <span key={i} className="w-[3px] rounded-full bg-brand-solid transition-[height] duration-100" style={{ height: `${v}%` }} />
             ))}
           </div>
           <div className="flex items-center justify-between gap-3">
@@ -295,7 +295,7 @@ export function VoiceRecorder({
               onClick={togglePreviewPlay}
               disabled={status === 'uploading'}
               aria-label={isPlaying ? 'Pause preview' : 'Play preview'}
-              className="h-10 w-10 rounded-full bg-brand text-white flex items-center justify-center shrink-0"
+              className="h-10 w-10 rounded-full bg-brand-solid text-white flex items-center justify-center shrink-0"
             >
               {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
             </button>
@@ -329,7 +329,7 @@ export function VoiceRecorder({
               type="button"
               onClick={handleUpload}
               disabled={status === 'uploading'}
-              className="inline-flex items-center gap-1.5 h-10 px-5 rounded-full bg-brand text-white text-xs font-semibold hover:bg-brand-hover disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 h-10 px-5 rounded-full bg-brand-solid text-white text-xs font-semibold hover:bg-brand-solid-hover disabled:opacity-60"
             >
               {status === 'uploading' ? (
                 <>
@@ -432,7 +432,7 @@ export function VoicePlayer({
         onClick={toggle}
         aria-label={playing ? 'Pause voice audio' : 'Play voice audio'}
         className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-          mine ? 'bg-white text-brand hover:bg-blue-50' : 'bg-brand text-white hover:bg-brand-hover'
+          mine ? 'bg-white text-brand hover:bg-blue-50' : 'bg-brand-solid text-white hover:bg-brand-solid-hover'
         }`}
       >
         {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
@@ -453,7 +453,7 @@ export function VoicePlayer({
                     ? 'bg-white'
                     : 'bg-white/40'
                   : active
-                  ? 'bg-brand dark:bg-blue-400'
+                  ? 'bg-brand-solid dark:bg-blue-400'
                   : 'bg-neutral-300 dark:bg-neutral-700'
               }`}
               style={{ height: `${Math.max(20, Math.min(100, val))}%` }}

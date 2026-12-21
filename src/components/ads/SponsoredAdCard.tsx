@@ -123,7 +123,7 @@ export function SponsoredAdCard({
           target="_blank"
           rel="noopener noreferrer"
           onClick={handleClickCta}
-          className="flex items-center justify-center gap-1.5 w-full h-8 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors"
+          className="flex items-center justify-center gap-1.5 w-full h-8 rounded-lg bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold transition-colors"
         >
           {campaign.ctaLabel || 'Learn More'} <ExternalLink className="w-3.5 h-3.5" />
         </a>
@@ -219,7 +219,7 @@ export function SponsoredAdCard({
             target="_blank"
             rel="noopener noreferrer"
             onClick={handleClickCta}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold transition-colors shrink-0"
           >
             {campaign.ctaLabel || 'Learn More'} <ExternalLink className="w-3.5 h-3.5" />
           </a>

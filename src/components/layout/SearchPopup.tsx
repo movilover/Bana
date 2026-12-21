@@ -436,7 +436,7 @@ export function SearchPopup({
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                     activeTab === tab.id
-                      ? 'bg-brand text-white'
+                      ? 'bg-brand-solid text-white'
                       : 'bg-neutral-100 dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-800'
                   }`}
                 >
@@ -570,7 +570,7 @@ export function SearchPopup({
                   <button
                     type="button"
                     onClick={() => goToResult(`/discover?q=${encodeURIComponent(term.trim())}`, term.trim())}
-                    className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold hover:bg-brand-hover"
+                    className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-solid text-white text-xs font-semibold hover:bg-brand-solid-hover"
                   >
                     Search in Discover Feed <ArrowUpRight className="w-3.5 h-3.5" />
                   </button>

@@ -132,7 +132,7 @@ export function FeedFriendSuggestions(p: Props) {
                     type="button"
                     disabled={busy}
                     onClick={() => p.onAdd(item)}
-                    className="w-full inline-flex items-center justify-center gap-1 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold py-2 disabled:opacity-60"
+                    className="w-full inline-flex items-center justify-center gap-1 rounded-lg bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold py-2 disabled:opacity-60"
                   >
                     {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />} Add Friend
                   </button>

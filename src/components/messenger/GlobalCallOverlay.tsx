@@ -136,9 +136,9 @@ function CallButton({
   const dim = size === 'lg' ? 'h-[68px] w-[68px]' : 'h-14 w-14';
   const color =
     tone === 'danger'
-      ? 'bg-[#F02849] hover:bg-[#d91f40] text-white shadow-[0_8px_24px_rgba(240,40,73,0.45)]'
+      ? 'bg-danger hover:bg-danger text-white shadow-[0_8px_24px_rgba(240,40,73,0.45)]'
       : tone === 'success'
-      ? 'bg-[#31A24C] hover:bg-[#2a8c41] text-white shadow-[0_8px_24px_rgba(49,162,76,0.45)]'
+      ? 'bg-success hover:bg-[#2a8c41] text-white shadow-[0_8px_24px_rgba(49,162,76,0.45)]'
       : active
       ? 'bg-white text-neutral-900'
       : 'bg-white/15 hover:bg-white/25 text-white backdrop-blur';
@@ -415,7 +415,7 @@ export function GlobalCallOverlay() {
       {cancelledNotice && !incomingCall && !activeCall && (
         <div role="status" className="fixed top-[max(1rem,env(safe-area-inset-top))] inset-x-4 z-[85] flex justify-center pointer-events-none">
           <div className="pointer-events-auto inline-flex items-center gap-2.5 rounded-2xl bg-neutral-900/95 text-white shadow-2xl border border-white/10 px-4 py-3 text-sm">
-            <span className="h-8 w-8 rounded-full bg-[#F02849]/20 text-[#ff6b84] flex items-center justify-center">
+            <span className="h-8 w-8 rounded-full bg-danger/20 text-danger-fg flex items-center justify-center">
               <PhoneMissed className="w-4 h-4" />
             </span>
             <span>

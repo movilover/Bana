@@ -373,7 +373,7 @@ export function AdminApiManagementSection({
       {/* Architecture & Security Notice */}
       <AdminCard className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-3 text-xs">
-          <ShieldCheck className="w-5 h-5 text-[#1877F2] shrink-0 mt-0.5" />
+          <ShieldCheck className="w-5 h-5 text-brand shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <p className="font-bold text-neutral-950 dark:text-white">
               Modular Provider Control & Zero-Secret Security
@@ -407,7 +407,7 @@ export function AdminApiManagementSection({
       {/* Backend Connectivity Summary */}
       <AdminCard className="p-4 text-xs flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Server className="w-4 h-4 text-[#1877F2]" />
+          <Server className="w-4 h-4 text-brand" />
           <span className="font-semibold">
             Signaling & Token Backend: {backendUrl || 'Not configured (Built-in Firestore Spark mode active)'}
           </span>
@@ -426,7 +426,7 @@ export function AdminApiManagementSection({
           onClick={() => setSelectedCategory('all')}
           className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
             selectedCategory === 'all'
-              ? 'bg-[#1877F2] text-white border-[#1877F2]'
+              ? 'bg-brand-solid text-white border-brand'
               : 'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900'
           }`}
         >
@@ -439,7 +439,7 @@ export function AdminApiManagementSection({
             onClick={() => setSelectedCategory(cat)}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
               selectedCategory === cat
-                ? 'bg-[#1877F2] text-white border-[#1877F2]'
+                ? 'bg-brand-solid text-white border-brand'
                 : 'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900'
             }`}
           >
@@ -462,7 +462,7 @@ export function AdminApiManagementSection({
                 <p className="text-neutral-500">{info.subtitle}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[11px] text-[#1877F2] font-semibold">
+                <span className="font-mono text-[11px] text-brand font-semibold">
                   Active: {list.find((x) => x.isActive)?.name || 'None'}
                 </span>
                 {canRollback && (
@@ -500,7 +500,7 @@ export function AdminApiManagementSection({
                     key={item.id}
                     className={`rounded-xl border p-3.5 space-y-2.5 ${
                       item.isActive
-                        ? 'border-[#1877F2] bg-[#1877F2]/5 dark:bg-[#1877F2]/10'
+                        ? 'border-brand bg-brand-solid/5 dark:bg-brand-solid/10'
                         : 'border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/60'
                     }`}
                   >
@@ -520,7 +520,7 @@ export function AdminApiManagementSection({
                             {item.tier.replace('_', ' ')}
                           </span>
                           {item.isActive && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#1877F2] text-white font-mono text-[10px] font-bold">
+                            <span className="px-1.5 py-0.5 rounded bg-brand-solid text-white font-mono text-[10px] font-bold">
                               ACTIVE
                             </span>
                           )}
@@ -591,7 +591,7 @@ export function AdminApiManagementSection({
                               setEditingEndpointId(null);
                               onNotifyAction(`Saved non-secret endpoint metadata for ${item.name}.`);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-[#1877F2] text-white font-semibold"
+                            className="px-2.5 py-1 rounded-lg bg-brand-solid text-white font-semibold"
                           >
                             Save Metadata
                           </button>
@@ -636,7 +636,7 @@ export function AdminApiManagementSection({
                             <button
                               type="button"
                               onClick={() => handleActivateProvider(item)}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#1877F2] hover:bg-[#166FE5] text-white font-semibold"
+                              className="px-2.5 py-1.5 rounded-lg bg-brand-solid hover:bg-brand-solid-hover text-white font-semibold"
                             >
                               Set Active
                             </button>
@@ -656,7 +656,7 @@ export function AdminApiManagementSection({
       <AdminCard className="p-5 space-y-3 text-xs">
         <div className="flex items-center justify-between">
           <h3 className="font-display font-bold text-sm flex items-center gap-2">
-            <Activity className="w-4 h-4 text-[#1877F2]" />
+            <Activity className="w-4 h-4 text-brand" />
             Provider Error Logs ({errorLogs.length})
           </h3>
         </div>

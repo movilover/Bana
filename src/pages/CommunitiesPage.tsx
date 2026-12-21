@@ -376,7 +376,7 @@ export function CommunitiesPage() {
                     ? setEventCreateOpen(true)
                     : openAuthModal('Sign in to host an event.')
                 }
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-white text-xs font-semibold hover:bg-brand-hover transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-solid text-white text-xs font-semibold hover:bg-brand-solid-hover transition-colors"
               >
                 <Plus className="w-4 h-4" /> Host Event
               </button>
@@ -388,7 +388,7 @@ export function CommunitiesPage() {
                     ? setCreateOpen(true)
                     : openAuthModal('Sign in to create a new BANA community.')
                 }
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-white text-xs font-semibold hover:bg-brand-hover transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-solid text-white text-xs font-semibold hover:bg-brand-solid-hover transition-colors"
               >
                 <Plus className="w-4 h-4" /> Create Community
               </button>
@@ -532,7 +532,7 @@ export function CommunitiesPage() {
                             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold ${
                               status === 'going'
                                 ? 'bg-emerald-600 text-white'
-                                : 'bg-brand text-white disabled:opacity-40'
+                                : 'bg-brand-solid text-white disabled:opacity-40'
                             }`}
                           >
                             <Ticket className="w-3.5 h-3.5" />
@@ -623,7 +623,7 @@ export function CommunitiesPage() {
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                           mem?.status === 'active'
                             ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
-                            : 'bg-brand hover:bg-brand-hover text-white'
+                            : 'bg-brand-solid hover:bg-brand-solid-hover text-white'
                         }`}
                       >
                         {mem?.status === 'active'
@@ -739,7 +739,7 @@ export function CommunitiesPage() {
             <button
               type="submit"
               disabled={creating}
-              className="w-full h-10 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-50 transition-colors"
+              className="w-full h-10 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-50 transition-colors"
             >
               {creating ? 'Creating...' : 'Create Community'}
             </button>
@@ -880,7 +880,7 @@ export function CommunitiesPage() {
             <button
               type="submit"
               disabled={creatingEvent}
-              className="w-full h-10 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-50 transition-colors"
+              className="w-full h-10 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-50 transition-colors"
             >
               {creatingEvent ? 'Publishing Event...' : 'Publish Event'}
             </button>

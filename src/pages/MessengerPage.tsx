@@ -109,7 +109,7 @@ function buildReactionUpdate(reactions: Record<string, string[]> | undefined, em
 }
 
 const ACCENT_BUBBLE: Record<string, string> = {
-  brand: 'bg-brand',
+  brand: 'bg-brand-solid',
   graphite: 'bg-neutral-800',
   emerald: 'bg-emerald-600',
   violet: 'bg-violet-600',
@@ -526,7 +526,7 @@ export function MessengerPage() {
           <button
             type="button"
             onClick={() => navigate('/login')}
-            className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold"
+            className="px-5 py-2.5 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-sm font-semibold"
           >
             Sign In
           </button>
@@ -1054,14 +1054,14 @@ export function MessengerPage() {
         ? 'rounded-3xl bg-brand/12 text-[#0D47A1] dark:bg-brand/25 dark:text-blue-100 border border-brand/25'
         : isDarkChat
         ? 'rounded-3xl bg-neutral-900 text-neutral-100 border border-neutral-800'
-        : 'rounded-3xl bg-[#F3F6FA] text-neutral-950';
+        : 'rounded-3xl bg-neutral-100 text-neutral-950';
     }
     // classic
     return mine
       ? `rounded-2xl rounded-br-sm ${ACCENT_BUBBLE[chatAccent] || ACCENT_BUBBLE.brand} text-white`
       : isDarkChat
       ? 'rounded-2xl rounded-bl-sm bg-neutral-900 text-neutral-100 border border-neutral-800'
-      : 'rounded-2xl rounded-bl-sm bg-[#F3F6FA] text-neutral-950';
+      : 'rounded-2xl rounded-bl-sm bg-neutral-100 text-neutral-950';
   };
 
   const activeInfo = activeConv ? getConvDisplay(activeConv) : null;
@@ -1419,7 +1419,7 @@ export function MessengerPage() {
                             : 'bg-[#EAF1FF]'
                           : isDarkChat
                           ? 'hover:bg-neutral-900/60'
-                          : 'hover:bg-[#F3F6FA]'
+                          : 'hover:bg-neutral-100'
                       }`}
                     >
                       <div className="relative shrink-0">
@@ -1462,7 +1462,7 @@ export function MessengerPage() {
                             {c.lastMessageText || 'No messages yet'}
                           </p>
                           {unread > 0 && (
-                            <span className="h-[22px] min-w-[22px] px-1.5 rounded-full bg-brand text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                            <span className="h-[22px] min-w-[22px] px-1.5 rounded-full bg-brand-solid text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                               {unread}
                             </span>
                           )}
@@ -1702,7 +1702,7 @@ export function MessengerPage() {
                           updatedAt: serverTimestamp(),
                         })
                       }
-                      className="px-3 py-1.5 rounded-lg bg-brand text-white font-semibold"
+                      className="px-3 py-1.5 rounded-lg bg-brand-solid text-white font-semibold"
                     >
                       Accept
                     </button>
@@ -2173,13 +2173,13 @@ export function MessengerPage() {
                   <div className="flex flex-col items-end gap-1" role="status">
                     <div className="relative max-w-[75%] overflow-hidden rounded-2xl">
                       {outgoing.voice ? (
-                        <div className="px-5 py-3 bg-brand text-white text-sm">Voice message · {outgoing.voice.duration}s</div>
+                        <div className="px-5 py-3 bg-brand-solid text-white text-sm">Voice message · {outgoing.voice.duration}s</div>
                       ) : outgoing.file.type.startsWith('video/') ? (
                         <video src={outgoing.url} muted playsInline className="block max-h-80 max-w-full" />
                       ) : outgoing.file.type.startsWith('image/') ? (
                         <img src={outgoing.url} alt="Sending" className="block max-h-80 max-w-full" />
                       ) : (
-                        <div className="px-5 py-3 bg-brand text-white text-sm truncate">{outgoing.file.name}</div>
+                        <div className="px-5 py-3 bg-brand-solid text-white text-sm truncate">{outgoing.file.name}</div>
                       )}
                       {!outgoing.failed && (
                         <div className="absolute inset-0 flex items-center justify-center bg-black/30">
@@ -2367,14 +2367,14 @@ export function MessengerPage() {
                     className={`flex-1 min-w-0 h-11 rounded-full border px-4 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand/40 disabled:opacity-50 ${
                       isDarkChat
                         ? 'border-neutral-800 bg-neutral-900 text-white'
-                        : 'border-[#E3E9F2] bg-[#F3F6FA] text-neutral-950'
+                        : 'border-[#E3E9F2] bg-neutral-100 text-neutral-950'
                     }`}
                   />
 
                   <button
                     type="submit"
                     disabled={(!textInput.trim() && !(pendingMedia && pendingMedia.convId === activeConv.id)) || uploading || pairBlockStatus !== 'allowed' || profile.messagingRestricted}
-                    className="h-11 w-11 rounded-full bg-brand text-white text-xs font-semibold hover:bg-brand-hover disabled:opacity-50 inline-flex items-center justify-center shrink-0 shadow-sm"
+                    className="h-11 w-11 rounded-full bg-brand-solid text-white text-xs font-semibold hover:bg-brand-solid-hover disabled:opacity-50 inline-flex items-center justify-center shrink-0 shadow-sm"
                   >
                     <Send className="w-4 h-4" />
                   </button>
@@ -2393,7 +2393,7 @@ export function MessengerPage() {
               <button
                 type="button"
                 onClick={() => setNewChatOpen(true)}
-                className="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold"
               >
                 New Conversation
               </button>
@@ -2609,7 +2609,7 @@ export function MessengerPage() {
               type="button"
               disabled={selectedUids.length === 0}
               onClick={handleCreateConversation}
-              className="w-full h-10 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-50"
+              className="w-full h-10 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-50"
             >
               {selectedUids.length > 1 ? 'Create Group Chat' : 'Open Conversation'}
             </button>

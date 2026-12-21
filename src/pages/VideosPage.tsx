@@ -211,7 +211,7 @@ export function VideosPage() {
             onClick={() => setChip(c)}
             className={`h-9 px-4 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               chip === c
-                ? 'bg-brand text-white shadow-sm'
+                ? 'bg-brand-solid text-white shadow-sm'
                 : 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
             }`}
           >
@@ -236,7 +236,7 @@ export function VideosPage() {
         <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-8 text-center space-y-3">
           <p className="text-sm font-semibold">Videos could not be loaded.</p>
           <p className="text-xs text-neutral-500">Check your connection and try again.</p>
-          <button type="button" onClick={() => void load()} className="h-10 px-5 rounded-full bg-brand text-white text-xs font-semibold hover:bg-brand-hover">
+          <button type="button" onClick={() => void load()} className="h-10 px-5 rounded-full bg-brand-solid text-white text-xs font-semibold hover:bg-brand-solid-hover">
             Retry
           </button>
         </div>

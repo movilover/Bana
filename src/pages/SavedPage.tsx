@@ -322,7 +322,7 @@ export function SavedPage() {
                 onClick={() => setSelectedCollection(col)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                   selectedCollection === col
-                    ? 'bg-brand text-white'
+                    ? 'bg-brand-solid text-white'
                     : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
                 }`}
               >
@@ -368,7 +368,7 @@ export function SavedPage() {
             <div className="flex items-center justify-center gap-2 pt-1">
               <Link
                 to="/discover"
-                className="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors"
+                className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold transition-colors"
               >
                 Explore Feed
               </Link>

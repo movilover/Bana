@@ -1,0 +1,67 @@
+// PROPOSED FRAGMENT - not the project's production rules. Merge into your real rules inside `match /databases/{db}/documents { ... }`.
+// Replace isMonetizationAdmin() with the predicate your production rules already use for finance/super admins.
+// NOT RUN in the Firebase emulator.
+
+function isSignedIn() { return request.auth != null; }
+function isMonetizationAdmin() {
+  // PLACEHOLDER: e.g. request.auth.token.adminRole in ['super_admin','finance_admin']
+  return isSignedIn() && request.auth.token.adminRole in ['super_admin', 'finance_admin'];
+}
+
+// The published rule set must be readable by signed-in members (creators see their progress).
+match /monetizationRuleSets/{id} {
+  allow read: if isSignedIn();
+  allow create, update: if isMonetizationAdmin()
+    && request.resource.data.keys().hasAll(['enabled', 'version', 'criteria', 'groups', 'groupsOperator'])
+    && request.resource.data.version is int;
+  allow delete: if false;
+}
+
+// Immutable history: admins read, admins create once (no update, no delete).
+match /monetizationRuleSetHistory/{id} {
+  allow read: if isMonetizationAdmin();
+  allow create: if isMonetizationAdmin();
+  allow update, delete: if false;
+}
+
+// Server-written snapshots (written by the evaluator with the Admin SDK, which bypasses rules).
+match /eligibilitySnapshots/{id} {
+  allow read: if isMonetizationAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+  allow write: if false;
+}
+
+// ---- Phase 03 (PROPOSED, not run) ----
+match /adminSettings/revenueSources {
+  allow read: if isSignedIn();           // creators may see which sources are active (no secrets stored here)
+  allow write: if isMonetizationAdmin();
+}
+match /revenueSourceHistory/{id} {
+  allow read: if isMonetizationAdmin();
+  allow create: if isMonetizationAdmin();
+  allow update, delete: if false;
+}
+// Money collections must be SERVER-ONLY writes (Admin SDK). Clients may only read their own rows.
+match /creatorEarnings/{id}        { allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isMonetizationAdmin()); allow write: if false; }
+match /financialTransactions/{id}  { allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isMonetizationAdmin()); allow write: if false; }
+match /earningEvents/{id}          { allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isMonetizationAdmin()); allow write: if false; }
+match /payoutRequests/{id}         { allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isMonetizationAdmin()); allow write: if false; }
+
+// ---- Story Highlights (PROPOSED, not run; required BEFORE enabling platformSettings.enableStoryHighlights) ----
+// Followers rule uses the deterministic userFollows/{followerId}_{followingId} id used by the app.
+// Friends-only needs the friendship document id scheme of the production rules; map it before use.
+match /storyHighlights/{id} {
+  allow read: if isSignedIn() && (
+      resource.data.ownerId == request.auth.uid
+      || resource.data.visibility == 'public'
+      || (resource.data.visibility == 'followers'
+          && exists(/databases/$(database)/documents/userFollows/$(request.auth.uid + '_' + resource.data.ownerId)))
+      // || (resource.data.visibility == 'friends' && <friendship check from production rules>)
+  );
+  allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid
+      && request.resource.data.title is string && request.resource.data.title.size() <= 120
+      && request.resource.data.items is list && request.resource.data.items.size() <= 100;
+  allow update: if isSignedIn() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid
+      && request.resource.data.items.size() <= 100;
+  allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+}
+// Known limitation: `visibility` is written by the owner's client. Rules cannot verify it equals the strictest story audience.

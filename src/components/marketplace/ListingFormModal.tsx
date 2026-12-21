@@ -461,7 +461,7 @@ export function ListingFormModal({
             {submitting && newFiles.length > 0 && (
               <div className="space-y-1">
                 <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
-                  <div className="h-full bg-brand transition-all" style={{ width: `${uploadPct}%` }} />
+                  <div className="h-full bg-brand-solid transition-all" style={{ width: `${uploadPct}%` }} />
                 </div>
                 <p className="text-[11px] text-neutral-500">Uploading product images... {uploadPct}%</p>
               </div>
@@ -482,7 +482,7 @@ export function ListingFormModal({
             type="button"
             disabled={submitting}
             onClick={() => saveListing('active')}
-            className="px-5 h-10 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+            className="px-5 h-10 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-50"
           >
             {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             {editingListing ? 'Update & Publish' : 'Publish Listing'}

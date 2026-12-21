@@ -24,7 +24,7 @@ interface DayStat {
   runs: number; cacheHits: number; totalLatencyMs: number; candidatesEvaluated: number; lastError?: string;
 }
 
-const box = 'rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-[#1877F2] w-full';
+const box = 'rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-brand w-full';
 const n = (v: any) => (typeof v === 'number' ? v : 0);
 
 export function AdminFriendSuggestionsSection({ currentUid, canEdit, onWriteAudit, onNotifyAction }: Props) {
@@ -105,7 +105,7 @@ export function AdminFriendSuggestionsSection({ currentUid, canEdit, onWriteAudi
     <div className="space-y-4">
       <AdminCard className="p-4 sm:p-5 space-y-5">
         <div>
-          <h2 className="font-display font-bold text-lg flex items-center gap-2"><Users className="w-5 h-5 text-[#1877F2]" /> Friend Suggestions</h2>
+          <h2 className="font-display font-bold text-lg flex items-center gap-2"><Users className="w-5 h-5 text-brand" /> Friend Suggestions</h2>
           <p className="text-xs text-neutral-500">
             Uses only public profile data, community membership and the viewer’s own friend graph. Messages, private posts and uploaded
             contacts are never used. No per-user suggestion data is shown here.
@@ -145,7 +145,7 @@ export function AdminFriendSuggestionsSection({ currentUid, canEdit, onWriteAudi
         </div>
 
         {canEdit ? (
-          <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#1877F2] hover:bg-[#166FE5] disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 inline-flex items-center gap-2">
+          <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-brand-solid hover:bg-brand-solid-hover disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 inline-flex items-center gap-2">
             {saving && <Loader2 className="w-4 h-4 animate-spin" />} Save settings
           </button>
         ) : <p className="text-xs text-neutral-500">Read-only for your role.</p>}

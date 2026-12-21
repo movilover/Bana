@@ -239,7 +239,7 @@ export function CartDrawer({
                 <Link
                   to="/market?tab=orders"
                   onClick={onClose}
-                  className="w-full h-10 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold flex items-center justify-center"
+                  className="w-full h-10 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold flex items-center justify-center"
                 >
                   Track My Orders
                 </Link>
@@ -554,7 +554,7 @@ export function CartDrawer({
                   }
                   setStep('checkout');
                 }}
-                className="w-full h-11 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors"
+                className="w-full h-11 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold transition-colors"
               >
                 Proceed to Checkout
               </button>
@@ -572,7 +572,7 @@ export function CartDrawer({
                   type="submit"
                   form="bana-checkout-form"
                   disabled={submitting}
-                  className="flex-1 h-11 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+                  className="flex-1 h-11 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   {submitting ? (
                     <>

@@ -434,7 +434,7 @@ export function PostCard({
             type: 'like',
             title: 'Post Reaction',
             body: `${profile.displayName} reacted (${nextReaction}) to your post.`,
-            linkUrl: `/profile/${post.authorUsername}`,
+            linkUrl: `/post/${post.id}`,
             dedupeKey: `like_${post.id}_${firebaseUser.uid}`,
             isRead: false,
             createdAt: serverTimestamp(),
@@ -972,7 +972,7 @@ export function PostCard({
               <button
                 type="button"
                 onClick={handleSaveEdit}
-                className="px-3.5 py-1.5 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium"
+                className="px-3.5 py-1.5 rounded-lg bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-medium"
               >
                 Save
               </button>
@@ -1337,7 +1337,7 @@ export function PostCard({
               </button>
               <button
                 type="submit"
-                className="h-9 px-3 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-medium inline-flex items-center gap-1 transition-colors"
+                className="h-9 px-3 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-medium inline-flex items-center gap-1 transition-colors"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>

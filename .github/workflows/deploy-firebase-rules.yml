@@ -1,0 +1,50 @@
+name: Deploy Firebase security rules (manual, confirmed)
+
+# SAFETY: rules are NEVER published automatically on push. Publishing rules changes who can read/write live data,
+# so it must be a deliberate action: Actions tab -> this workflow -> Run workflow -> type DEPLOY.
+# Needs ONE repository secret: FIREBASE_SERVICE_ACCOUNT (the service-account JSON). Without it this workflow does nothing.
+# Works on the free Spark plan for firestore rules/indexes. (Cloud Functions are NOT deployed here.)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DEPLOY to publish firestore.rules + firestore.indexes.json to the LIVE project'
+        required: true
+        default: ''
+      include_storage:
+        description: 'Also publish storage.rules (only if Firebase Storage is set up in the project)'
+        required: false
+        default: 'false'
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    env:
+      SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      CONFIRM: ${{ github.event.inputs.confirm }}
+      WITH_STORAGE: ${{ github.event.inputs.include_storage }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check confirmation
+        run: |
+          if [ "$CONFIRM" != "DEPLOY" ]; then
+            echo "Confirmation text was not DEPLOY - nothing was published."
+            exit 1
+          fi
+      - name: Validate indexes file
+        run: node scripts/validate-indexes.mjs
+      - name: Deploy rules + indexes
+        run: |
+          if [ -z "$SA_JSON" ]; then
+            echo "FIREBASE_SERVICE_ACCOUNT secret not set - skipping rules deployment."
+            exit 0
+          fi
+          echo "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          ONLY="firestore:rules,firestore:indexes"
+          if [ "$WITH_STORAGE" = "true" ]; then ONLY="$ONLY,storage"; fi
+          npx --yes firebase-tools deploy --only "$ONLY" --project bana-a5770 --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"

@@ -299,7 +299,7 @@ export function AuthModal({ isOpen, reason, initialTab = 'login', onClose }: Aut
                 platformSettings.allowEmailPasswordSignIn === false ||
                 (tab === 'register' && (platformSettings.registrationOpen === false || usernameOk === false))
               }
-              className="w-full h-10 rounded-xl bg-brand text-white text-xs font-semibold hover:bg-brand-hover disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-colors"
+              className="w-full h-10 rounded-xl bg-brand-solid text-white text-xs font-semibold hover:bg-brand-solid-hover disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-colors"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {tab === 'login' ? 'Sign In' : 'Create BANA Account'}

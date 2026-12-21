@@ -53,6 +53,31 @@ export function clampFeedAdInterval(value: unknown): number {
 
 const DISMISSED_ADS_KEY = 'bana_dismissed_ads_v1';
 const AD_FREQ_KEY = 'bana_ad_freq_v1';
+const AD_DAILY_KEY = 'bana_ad_daily_v1';
+
+/**
+ * Per-viewer DAILY cap, kept in this browser (localStorage) per signed-in user. It is a client-side limit:
+ * it cannot follow a person across devices (that would need a server-side counter / Cloud Function).
+ */
+function dailyAdCounts(uid: string): Record<string, number> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(`${AD_DAILY_KEY}_${uid}`) || 'null');
+    const today = new Date().toISOString().slice(0, 10);
+    return raw && raw.day === today && raw.counts ? raw.counts : {};
+  } catch {
+    return {};
+  }
+}
+
+function incrementDailyAdCount(uid: string, campaignId: string): void {
+  try {
+    const counts = dailyAdCounts(uid);
+    counts[campaignId] = (counts[campaignId] || 0) + 1;
+    localStorage.setItem(`${AD_DAILY_KEY}_${uid}`, JSON.stringify({ day: new Date().toISOString().slice(0, 10), counts }));
+  } catch {
+    // ignore storage limits
+  }
+}
 
 export function getDismissedAdIds(): string[] {
   try {
@@ -92,7 +117,17 @@ function incrementSessionAdFrequency(campaignId: string): void {
   }
 }
 
+let settingsCache: { at: number; value: AdvertisingSettings } | null = null;
+
 export async function fetchAdvertisingSettings(): Promise<AdvertisingSettings> {
+  // One read per minute is enough; several ad slots on one page share it.
+  if (settingsCache && Date.now() - settingsCache.at < 60000) return settingsCache.value;
+  const value = await readAdvertisingSettings();
+  settingsCache = { at: Date.now(), value };
+  return value;
+}
+
+async function readAdvertisingSettings(): Promise<AdvertisingSettings> {
   try {
     const snap = await getDoc(doc(db, 'advertisingSettings', 'default'));
     if (!snap.exists()) return DEFAULT_ADVERTISING_SETTINGS;
@@ -173,13 +208,18 @@ export async function fetchEligibleAdsForPlacement(
     const today = new Date().toISOString().slice(0, 10);
     const dismissed = new Set(getDismissedAdIds());
     const freqCounts = getSessionAdImpressionCounts();
+    const userDailyCap = Math.max(0, Math.round(Number(adSettings.frequencyCapPerUserPerDay || 0)));
+    const userDaily = userDailyCap > 0 && context.viewerUid ? dailyAdCounts(context.viewerUid) : {};
     const blocked = new Set((adSettings.blockedCategories || []).map((c) => c.toLowerCase()));
 
     const scored = rawCampaigns
       .filter((c) => {
         if (dismissed.has(c.id)) return false;
+        const allowedTypes = adSettings.allowedCreativeTypes && adSettings.allowedCreativeTypes.length > 0 ? adSettings.allowedCreativeTypes : (['image', 'video'] as Array<'image' | 'video'>);
+        if (!allowedTypes.includes(c.creativeType)) return false;
         if (context.viewerUid && c.advertiserId === context.viewerUid) return false;
         if ((freqCounts[c.id] || 0) >= (adSettings.frequencyCapPerSession || 3)) return false;
+        if (userDailyCap > 0 && (userDaily[c.id] || 0) >= userDailyCap) return false;
         if (c.startDate && today < c.startDate) return false;
         if (c.endDate && today > c.endDate) return false;
         if (Number(c.spentUsd || 0) >= Number(c.totalBudgetUsd || 0)) return false;
@@ -245,6 +285,7 @@ export async function trackAdDelivery(
       if (sessionStorage.getItem(dedupeClientKey)) return false;
       sessionStorage.setItem(dedupeClientKey, '1');
       incrementSessionAdFrequency(campaign.id);
+      if (viewerUid) incrementDailyAdCount(viewerUid, campaign.id);
     } catch {
       // ignore storage issues
     }

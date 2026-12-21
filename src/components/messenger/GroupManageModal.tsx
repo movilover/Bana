@@ -228,7 +228,7 @@ export function GroupManageModal({
               <div className="relative">
                 <Avatar src={groupAvatar} name={groupName || 'Group'} size="lg" />
                 {isGroupAdmin && (
-                  <label className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-brand text-white flex items-center justify-center cursor-pointer shadow">
+                  <label className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-brand-solid text-white flex items-center justify-center cursor-pointer shadow">
                     <Camera className="w-3.5 h-3.5" />
                     <input
                       type="file"
@@ -267,7 +267,7 @@ export function GroupManageModal({
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-1.5 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold disabled:opacity-50"
+                className="px-4 py-1.5 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white font-semibold disabled:opacity-50"
               >
                 {saving ? 'Saving...' : 'Save Group Info'}
               </button>
@@ -383,7 +383,7 @@ export function GroupManageModal({
                     <button
                       type="button"
                       onClick={() => handleAddParticipant(u)}
-                      className="px-2.5 py-1 rounded-lg bg-brand text-white font-semibold inline-flex items-center gap-1 shrink-0"
+                      className="px-2.5 py-1 rounded-lg bg-brand-solid text-white font-semibold inline-flex items-center gap-1 shrink-0"
                     >
                       <Check className="w-3 h-3" /> Add
                     </button>

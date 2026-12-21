@@ -138,13 +138,13 @@ export function CallHistoryCard({ call, uid }: { call: CallRecord; uid: string }
         <div className="flex items-center gap-3">
           <span
             className={`h-10 w-10 shrink-0 rounded-full flex items-center justify-center ${
-              missed ? 'bg-[#F02849]/15 text-[#F02849]' : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200'
+              missed ? 'bg-danger/15 text-danger-fg' : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200'
             }`}
           >
             <Icon className="w-5 h-5" />
           </span>
           <div className="min-w-0">
-            <p className={`text-[15px] font-semibold leading-tight ${missed ? 'text-[#F02849]' : ''}`}>{view.title}</p>
+            <p className={`text-[15px] font-semibold leading-tight ${missed ? 'text-danger-fg' : ''}`}>{view.title}</p>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
               {view.detail ? `${view.detail} · ` : ''}
               {time}

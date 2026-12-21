@@ -52,7 +52,7 @@ export function LiveSetup({ onClose }: { onClose: () => void }) {
         <div className="text-center space-y-3">
           <h2 className="text-xl font-bold">Go Live</h2>
           <p className="text-sm bg-black/50 rounded-xl p-3">{error || 'Live broadcasting is not available yet. You can check your camera and microphone here.'}</p>
-          <button type="button" disabled className="w-full h-12 rounded-full bg-brand opacity-50 inline-flex items-center justify-center gap-2 font-semibold">
+          <button type="button" disabled className="w-full h-12 rounded-full bg-brand-solid opacity-50 inline-flex items-center justify-center gap-2 font-semibold">
             <Radio className="w-5 h-5" /> Start Live
           </button>
         </div>

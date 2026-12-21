@@ -97,7 +97,7 @@ export function AdminReelReviewModal({
       >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-white/95 dark:bg-neutral-900/95 backdrop-blur">
           <h3 className="font-bold text-sm inline-flex items-center gap-2">
-            <Film className="w-4 h-4 text-[#1877F2]" /> Reel Review
+            <Film className="w-4 h-4 text-brand" /> Reel Review
           </h3>
           <button
             type="button"
@@ -164,7 +164,7 @@ export function AdminReelReviewModal({
                 {reel.title && <p className="font-semibold text-sm">{reel.title}</p>}
                 <p className="text-neutral-700 dark:text-neutral-300 break-words">{reel.caption || '—'}</p>
                 {reel.hashtags && reel.hashtags.length > 0 && (
-                  <p className="text-[#1877F2]">{reel.hashtags.map((h) => `#${h}`).join(' ')}</p>
+                  <p className="text-brand">{reel.hashtags.map((h) => `#${h}`).join(' ')}</p>
                 )}
               </div>
 

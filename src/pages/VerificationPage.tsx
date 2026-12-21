@@ -332,7 +332,7 @@ export function VerificationPage() {
                   <button
                     type="submit"
                     disabled={submitting || !method}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-brand hover:bg-brand-hover disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5"
                   >
                     {submitting && <Loader2 className="w-4 h-4 animate-spin" />} Submit for review
                   </button>

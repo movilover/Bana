@@ -179,7 +179,7 @@ export function AdminMessengerCallingSection({
     <div className="space-y-4">
       {/* Privacy Isolation Notice */}
       <AdminCard className="p-4 flex items-start gap-3">
-        <Lock className="w-4 h-4 text-[#1877F2] shrink-0 mt-0.5" />
+        <Lock className="w-4 h-4 text-brand shrink-0 mt-0.5" />
         <div className="text-xs space-y-1">
           <p className="font-bold text-neutral-950 dark:text-white">
             End-to-End Privacy Isolation Guaranteed
@@ -203,7 +203,7 @@ export function AdminMessengerCallingSection({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-display font-bold text-base flex items-center gap-2">
-              <PhoneCall className="w-4 h-4 text-[#1877F2]" />
+              <PhoneCall className="w-4 h-4 text-brand" />
               WebRTC Audio & Video Calling Service
             </h2>
             <p className="text-neutral-500">
@@ -233,7 +233,7 @@ export function AdminMessengerCallingSection({
                 disabled={!canManageCalling}
                 checked={item.val}
                 onChange={(e) => item.set(e.target.checked)}
-                className="accent-[#1877F2]"
+                className="accent-brand-solid"
               />
             </label>
           ))}
@@ -357,7 +357,7 @@ export function AdminMessengerCallingSection({
                 }
                 onNotifyAction('Calling service configuration saved.');
               }}
-              className="px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white font-semibold"
+              className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white font-semibold"
             >
               Save Calling Settings
             </button>
@@ -381,7 +381,7 @@ export function AdminMessengerCallingSection({
             disabled={!canManageCalling}
             checked={ringEnabled}
             onChange={(e) => setRingEnabled(e.target.checked)}
-            className="accent-[#1877F2]"
+            className="accent-brand-solid"
           />
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -421,7 +421,7 @@ export function AdminMessengerCallingSection({
             <button
               type="button"
               onClick={() => void saveRingSounds()}
-              className="px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white font-semibold"
+              className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white font-semibold"
             >
               Save Ring Sounds
             </button>

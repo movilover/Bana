@@ -149,7 +149,7 @@ export function AdminMarketplaceSection({
             }}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
               subTab === t.id
-                ? 'bg-[#1877F2] text-white'
+                ? 'bg-brand-solid text-white'
                 : 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300'
             }`}
           >
@@ -199,7 +199,7 @@ export function AdminMarketplaceSection({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-sm">{l.title}</span>
-                    <span className="font-mono font-semibold text-[#1877F2]">
+                    <span className="font-mono font-semibold text-brand">
                       {l.currency} {l.price}
                     </span>
                     <AdminStateIndicator status={l.status || 'active'} />
@@ -341,7 +341,7 @@ export function AdminMarketplaceSection({
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono font-bold">#{ord.id.slice(-10)}</span>
-                      <span className="font-mono font-semibold text-[#1877F2]">
+                      <span className="font-mono font-semibold text-brand">
                         {ord.currency} {ord.totalAmount}
                       </span>
                       <AdminStateIndicator status={ord.status} />
@@ -397,7 +397,7 @@ export function AdminMarketplaceSection({
                 type="checkbox"
                 checked={gwCodEnabled}
                 onChange={(e) => onSetGwCodEnabled(e.target.checked)}
-                className="accent-[#1877F2]"
+                className="accent-brand-solid"
               />
             </label>
             <label className="flex items-center justify-between p-3 rounded-xl border border-neutral-200 dark:border-neutral-800">
@@ -406,7 +406,7 @@ export function AdminMarketplaceSection({
                 type="checkbox"
                 checked={gwManualMobileEnabled}
                 onChange={(e) => onSetGwManualMobileEnabled(e.target.checked)}
-                className="accent-[#1877F2]"
+                className="accent-brand-solid"
               />
             </label>
           </div>
@@ -426,7 +426,7 @@ export function AdminMarketplaceSection({
                 await onWriteAudit('update_checkout_gateways', 'adminSettings', 'paymentGateways', 'Updated COD & Manual toggles');
                 onNotifyAction('Checkout method toggles saved.');
               }}
-              className="px-4 py-2 rounded-xl bg-[#1877F2] text-white font-semibold"
+              className="px-4 py-2 rounded-xl bg-brand-solid text-white font-semibold"
             >
               Save Checkout Toggles
             </button>
@@ -519,7 +519,7 @@ export function AdminMarketplaceSection({
                 placeholder="Subcategories (comma-separated)"
                 className="sm:col-span-6 h-9 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 px-3"
               />
-              <button type="submit" className="sm:col-span-2 h-9 rounded-xl bg-[#1877F2] text-white font-semibold">
+              <button type="submit" className="sm:col-span-2 h-9 rounded-xl bg-brand-solid text-white font-semibold">
                 Add
               </button>
             </form>
@@ -821,7 +821,7 @@ export function AdminCommunitiesSection({
             onClick={() => setTab(t.id)}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
               tab === t.id
-                ? 'bg-[#1877F2] text-white'
+                ? 'bg-brand-solid text-white'
                 : 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300'
             }`}
           >
@@ -1132,7 +1132,7 @@ export function AdminCommunitiesSection({
                   setTransferGroup(null);
                   onNotifyAction(`Transferred "${transferGroup.name}" ownership.`);
                 }}
-                className="px-4 py-2 rounded-xl bg-[#1877F2] text-white font-semibold disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-brand-solid text-white font-semibold disabled:opacity-50"
               >
                 Confirm Transfer
               </button>

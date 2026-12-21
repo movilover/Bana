@@ -191,7 +191,7 @@ export function AdminContentSection({
             }}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
               subTab === t.id
-                ? 'bg-[#1877F2] text-white'
+                ? 'bg-brand-solid text-white'
                 : 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-300'
             }`}
           >
@@ -438,7 +438,7 @@ export function AdminContentSection({
                       <button
                         type="button"
                         onClick={() => setReviewReelId(v.id)}
-                        className="h-8 px-2.5 rounded-lg bg-[#1877F2] text-white text-[11px] font-semibold"
+                        className="h-8 px-2.5 rounded-lg bg-brand-solid text-white text-[11px] font-semibold"
                       >
                         Review
                       </button>
@@ -509,7 +509,7 @@ export function AdminContentSection({
                       className="h-12 w-9 rounded-lg object-cover border border-neutral-200 dark:border-neutral-800 shrink-0"
                     />
                   ) : (
-                    <div className="h-12 w-9 rounded-lg bg-[#1877F2]/10 text-[#1877F2] flex items-center justify-center font-bold uppercase text-[10px] shrink-0">
+                    <div className="h-12 w-9 rounded-lg bg-brand-solid/10 text-brand flex items-center justify-center font-bold uppercase text-[10px] shrink-0">
                       {st.mediaType || 'txt'}
                     </div>
                   )}

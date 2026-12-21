@@ -150,7 +150,7 @@ export function AdminAdProviderConfig({ canManage, onWriteAudit, onNotifyAction,
             type="button"
             disabled={saving}
             onClick={() => void save()}
-            className="px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white font-semibold disabled:opacity-60"
+            className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white font-semibold disabled:opacity-60"
           >
             {saving ? 'Saving...' : 'Save Provider Details'}
           </button>

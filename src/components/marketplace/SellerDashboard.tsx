@@ -272,7 +272,7 @@ export function SellerDashboard({
           <button
             type="button"
             onClick={onOpenNewListing}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold"
           >
             <Plus className="w-4 h-4" /> Add Product
           </button>
@@ -332,7 +332,7 @@ export function SellerDashboard({
               <button
                 type="button"
                 onClick={onOpenNewListing}
-                className="px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-brand-solid text-white text-xs font-semibold"
               >
                 Create First Product
               </button>
@@ -489,7 +489,7 @@ export function SellerDashboard({
                       type="button"
                       disabled={busyOrderId === ord.id}
                       onClick={() => handleOrderTransition(ord, 'confirmed')}
-                      className="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold inline-flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-lg bg-brand-solid text-white text-xs font-semibold inline-flex items-center gap-1"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" /> Confirm Order
                     </button>
@@ -670,7 +670,7 @@ export function SellerDashboard({
           <button
             type="submit"
             disabled={savingStore}
-            className="px-5 h-10 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+            className="px-5 h-10 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-50"
           >
             {savingStore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             {myStore ? 'Save Store Changes' : 'Launch Seller Store'}

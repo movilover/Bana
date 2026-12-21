@@ -24,7 +24,7 @@ type Tab = 'settings' | 'activity' | 'flagged' | 'controls';
 type DistStatus = 'auto' | 'paused' | 'stopped' | 'under_review' | 'restricted';
 interface StatRow { key: string; ownerId: string; contentType: 'reel' | 'post'; contentId: string; createdMs: number; stats: VideoStats; distReason?: string }
 
-const box = 'rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-[#1877F2] w-full';
+const box = 'rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-brand w-full';
 const LABELS: Record<string, string> = {
   validMinWatchMs: 'Valid view: min watch (ms)', validMinPercent: 'Valid view: OR % of video watched', completionPercent: 'Completion point (% watched)',
   skipMs: 'Skip: ends before (ms)', stage1Audience: 'Stage 1 audience (unique viewers)', stage2Audience: 'Stage 2 audience', stage3Audience: 'Stage 3 audience',
@@ -196,13 +196,13 @@ export function AdminSmartVideoSection({ currentUid, canEditSettings, canModerat
   return (
     <AdminCard className="p-4 sm:p-5 space-y-4">
       <div>
-        <h2 className="font-display font-bold text-lg flex items-center gap-2"><Video className="w-5 h-5 text-[#1877F2]" /> Smart Video Distribution</h2>
+        <h2 className="font-display font-bold text-lg flex items-center gap-2"><Video className="w-5 h-5 text-brand" /> Smart Video Distribution</h2>
         <p className="text-xs text-neutral-500">Counters are written by viewers’ apps but validated by database rules. Only aggregate video statistics are shown — no private messages or viewer identities.</p>
       </div>
       <div className="flex gap-1.5 overflow-x-auto" role="tablist">
         {tabs.map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} type="button" onClick={() => setTab(id)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${tab === id ? 'bg-[#1877F2] text-white' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300'}`}>{label}</button>
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${tab === id ? 'bg-brand-solid text-white' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300'}`}>{label}</button>
         ))}
       </div>
 
@@ -254,7 +254,7 @@ export function AdminSmartVideoSection({ currentUid, canEditSettings, canModerat
             </div>
           </div>
           {canEditSettings ? (
-            <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#1877F2] hover:bg-[#166FE5] disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 inline-flex items-center gap-2">
+            <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-brand-solid hover:bg-brand-solid-hover disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 inline-flex items-center gap-2">
               {saving && <Loader2 className="w-4 h-4 animate-spin" />} Save settings
             </button>
           ) : <p className="text-xs text-neutral-500">Read-only for your role.</p>}
@@ -292,7 +292,7 @@ export function AdminSmartVideoSection({ currentUid, canEditSettings, canModerat
           <div className="rounded-lg border border-neutral-200 dark:border-neutral-700 p-3 text-xs">
             {lookup ? (
               <p>Selected video: <span className="font-mono font-semibold">{lookup}</span>{' '}
-                <button type="button" className="underline text-[#1877F2]" onClick={() => setLookup('')}>clear</button></p>
+                <button type="button" className="underline text-brand" onClick={() => setLookup('')}>clear</button></p>
             ) : <p className="text-neutral-500">Pick a video from the list below (use the filters above), or look one up by key.</p>}
           </div>
           <div className="flex gap-2">
@@ -304,7 +304,7 @@ export function AdminSmartVideoSection({ currentUid, canEditSettings, canModerat
           <div className="flex flex-wrap gap-2">
             {(['paused', 'stopped', 'under_review', 'restricted', 'auto'] as DistStatus[]).map((s) => (
               <button key={s} type="button" disabled={!canModerate || !lookup} onClick={() => setStatus(lookup, s)}
-                className={`rounded-lg px-3.5 py-2 text-xs font-semibold disabled:opacity-40 ${s === 'auto' ? 'border border-neutral-200 dark:border-neutral-700' : s === 'stopped' ? 'bg-red-600 text-white' : 'bg-[#1877F2] text-white'}`}>
+                className={`rounded-lg px-3.5 py-2 text-xs font-semibold disabled:opacity-40 ${s === 'auto' ? 'border border-neutral-200 dark:border-neutral-700' : s === 'stopped' ? 'bg-red-600 text-white' : 'bg-brand-solid text-white'}`}>
                 {s === 'auto' ? 'Resume (auto)' : s.replace('_', ' ')}
               </button>
             ))}

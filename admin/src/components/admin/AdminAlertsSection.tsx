@@ -26,7 +26,7 @@ const SEVERITY_STYLE: Record<AdminAlert['severity'], { box: string; icon: React.
   },
   info: {
     box: 'border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950',
-    icon: <Info className="w-4 h-4 text-[#1877F2]" />,
+    icon: <Info className="w-4 h-4 text-brand" />,
     label: 'Info',
   },
 };
@@ -51,7 +51,7 @@ export function AdminAlertsSection({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display font-bold text-lg flex items-center gap-2">
-              <BellRing className="w-5 h-5 text-[#1877F2]" />
+              <BellRing className="w-5 h-5 text-brand" />
               Administrative Alerts ({active.length} active)
             </h2>
             <p className="text-xs text-neutral-500 max-w-2xl">
@@ -126,7 +126,7 @@ export function AdminAlertsSection({
                     <button
                       type="button"
                       onClick={() => onOpenModule(target)}
-                      className="inline-flex items-center gap-1 font-semibold text-[#1877F2] hover:underline"
+                      className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
                     >
                       Open <ArrowRight className="w-3 h-3" />
                     </button>

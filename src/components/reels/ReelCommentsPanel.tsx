@@ -382,11 +382,11 @@ export function ReelCommentsPanel({ reel, onClose, targetType = 'reel', overlay 
               <span className="ml-auto inline-flex items-center gap-1.5 text-neutral-700 dark:text-neutral-200" aria-label={`${likeTotal} reactions`}>
                 <span className="tabular-nums text-[14px] font-medium">{likeTotal}</span>
                 {top === 'love' ? (
-                  <span className="h-5 w-5 rounded-full bg-white dark:bg-neutral-900 ring-2 ring-[#F33E58] flex items-center justify-center">
-                    <Heart className="w-3 h-3 text-[#F33E58] fill-current" />
+                  <span className="h-5 w-5 rounded-full bg-white dark:bg-neutral-900 ring-2 ring-danger flex items-center justify-center">
+                    <Heart className="w-3 h-3 text-danger-fg fill-current" />
                   </span>
                 ) : top === 'like' ? (
-                  <span className="h-5 w-5 rounded-full bg-brand text-white flex items-center justify-center">
+                  <span className="h-5 w-5 rounded-full bg-brand-solid text-white flex items-center justify-center">
                     <ThumbsUp className="w-3 h-3 fill-current" />
                   </span>
                 ) : (
@@ -643,7 +643,7 @@ export function ReelCommentsPanel({ reel, onClose, targetType = 'reel', overlay 
             <button
               type="submit"
               aria-label="Post comment"
-              className="h-11 w-11 shrink-0 rounded-full bg-brand hover:bg-brand-hover active:scale-95 text-white flex items-center justify-center transition"
+              className="h-11 w-11 shrink-0 rounded-full bg-brand-solid hover:bg-brand-solid-hover active:scale-95 text-white flex items-center justify-center transition"
             >
               <Send className="w-5 h-5 -ml-0.5" />
             </button>

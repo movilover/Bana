@@ -407,7 +407,7 @@ export function VerificationRequestModal({ open, onClose }: VerificationRequestM
                   {uploadPct !== null && (
                     <div className="mt-2">
                       <div className="h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
-                        <div className="h-full bg-brand transition-all" style={{ width: `${uploadPct}%` }} />
+                        <div className="h-full bg-brand-solid transition-all" style={{ width: `${uploadPct}%` }} />
                       </div>
                       <p className="text-[10px] text-neutral-500 mt-1">Uploading document securely... {uploadPct}%</p>
                     </div>
@@ -425,7 +425,7 @@ export function VerificationRequestModal({ open, onClose }: VerificationRequestM
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-50"
                   >
                     {submitting ? 'Submitting...' : latestReq ? 'Resubmit Request' : 'Submit Verification'}
                   </button>

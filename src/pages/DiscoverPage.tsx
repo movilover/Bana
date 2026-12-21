@@ -583,7 +583,7 @@ export function DiscoverPage() {
               <button
                 type="button"
                 onClick={() => openComposer('text')}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold hover:bg-brand-hover transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-solid text-white text-xs font-semibold hover:bg-brand-solid-hover transition-colors"
               >
                 Create Post
               </button>

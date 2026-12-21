@@ -221,7 +221,7 @@ export function BoostAndPaymentModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold"
+                className="px-5 py-2.5 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold"
               >
                 Done
               </button>
@@ -278,7 +278,7 @@ export function BoostAndPaymentModal({
               </div>
 
               {/* Payment Gateway Instructions */}
-              <div className="rounded-xl bg-[#F3F6FA] dark:bg-neutral-900 p-3.5 space-y-2 text-xs">
+              <div className="rounded-xl bg-neutral-100 dark:bg-neutral-900 p-3.5 space-y-2 text-xs">
                 <p className="font-semibold flex items-center gap-1.5">
                   <CreditCard className="w-4 h-4 text-brand" /> 2. Send Payment & Enter Transaction ID
                 </p>
@@ -290,7 +290,7 @@ export function BoostAndPaymentModal({
                       onClick={() => setPaymentMethod(m)}
                       className={`py-2 rounded-lg text-xs font-semibold border transition-colors ${
                         paymentMethod === m
-                          ? 'bg-brand border-brand text-white'
+                          ? 'bg-brand-solid border-brand text-white'
                           : 'bg-white dark:bg-neutral-950 border-neutral-200 dark:border-neutral-800'
                       }`}
                     >
@@ -338,7 +338,7 @@ export function BoostAndPaymentModal({
               <button
                 type="submit"
                 disabled={submitting || !selectedPkg}
-                className="w-full h-11 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                className="w-full h-11 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold transition-colors disabled:opacity-50"
               >
                 {submitting
                   ? 'Submitting Payment...'

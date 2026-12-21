@@ -1,0 +1,17 @@
+{
+  "name": "bana-security-firebase-files",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "validate:indexes": "node scripts/validate-indexes.mjs",
+    "test:rules": "node scripts/preflight-rules-tests.mjs && firebase emulators:exec --only firestore,storage \"node tests/security/firestore.rules.test.mjs && node tests/security/social.rules.test.mjs && node tests/security/prompt07_08.rules.test.mjs && node tests/security/prompt09.rules.test.mjs && node tests/security/paidVerification.rules.test.mjs && node tests/security/friendSuggestions.rules.test.mjs && node tests/security/friendPrivacy.rules.test.mjs && node tests/security/userPrivacy.rules.test.mjs && node tests/security/moderation.rules.test.mjs && node tests/security/superAdmin.rules.test.mjs && node tests/security/videoDistribution.rules.test.mjs && node tests/security/round3.rules.test.mjs && node tests/security/storage.rules.test.mjs\"",
+    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes,storage --project bana-a5770"
+  },
+  "dependencies": {
+    "firebase": "^13.3.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0"
+  }
+}

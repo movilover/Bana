@@ -130,7 +130,7 @@ export function StorefrontPage() {
           <h1 className="font-display font-bold text-xl">Seller Store not found</h1>
           <Link
             to="/market"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-solid text-white text-xs font-semibold"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Marketplace
           </Link>
@@ -230,7 +230,7 @@ export function StorefrontPage() {
                       });
                       navigate(`/messages/${convId}`);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold"
                   >
                     <MessageSquare className="w-3.5 h-3.5" /> Chat with Store
                   </button>
@@ -342,7 +342,7 @@ export function StorefrontPage() {
                             await persistCart(next);
                             toast.success('Added to cart.');
                           }}
-                          className="w-full h-9 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-40"
+                          className="w-full h-9 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-40"
                         >
                           Add to Cart
                         </button>

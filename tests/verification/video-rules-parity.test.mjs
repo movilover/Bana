@@ -7,7 +7,7 @@ import { CONFIG_INT_BOUNDS, DEFAULT_DISTRIBUTION_CONFIG, WEIGHT_KEYS } from '../
 
 // firestore.rules now lives in the separate BANA_SECURITY_FIREBASE_FILES package.
 // Put both folders side by side (default) or set FIRESTORE_RULES_PATH. Without the rules file the parity checks are skipped, not passed.
-const rulesPath = process.env.FIRESTORE_RULES_PATH || '../BANA_SECURITY_FIREBASE_FILES/firestore.rules';
+const rulesPath = process.env.FIRESTORE_RULES_PATH || 'firestore.rules';
 const haveRules = fs.existsSync(rulesPath);
 if (!haveRules) console.warn(`[parity] SKIPPED: rules file not found at ${rulesPath}`);
 const rules = haveRules ? fs.readFileSync(rulesPath, 'utf8') : '';

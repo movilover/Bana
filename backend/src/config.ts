@@ -25,6 +25,8 @@ export interface BackendConfig {
   supabaseAnonKey: string;
   supabaseServiceRoleKey: string;
   supabaseJwtSecret: string;
+  /** Message relay is OFF unless explicitly enabled: it cannot verify conversation membership (see services/relayGuard.ts). */
+  messageRelayEnabled: boolean;
   supabaseStorageBucket: string;
   mediaBrokerUrl: string;
   vapidPublicKey: string;
@@ -72,6 +74,7 @@ export function loadBackendConfig(overrides?: Partial<BackendConfig>): BackendCo
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY || '',
     supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
     supabaseJwtSecret: process.env.SUPABASE_JWT_SECRET || '',
+    messageRelayEnabled: process.env.MESSAGE_RELAY_ENABLED === 'true',
     supabaseStorageBucket: process.env.SUPABASE_STORAGE_BUCKET || 'bana-media',
     mediaBrokerUrl: process.env.MEDIA_BROKER_URL || '',
     vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '',

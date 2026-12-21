@@ -32,7 +32,7 @@ export function AdminKpiTile({
 }) {
   const toneClass =
     tone === 'primary'
-      ? 'text-[#1877F2]'
+      ? 'text-brand'
       : tone === 'emerald'
       ? 'text-emerald-600 dark:text-emerald-400'
       : tone === 'amber'
@@ -46,7 +46,7 @@ export function AdminKpiTile({
     <Tag
       {...(onClick ? { type: 'button' as const, onClick } : {})}
       className={`rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 text-left transition-colors ${
-        onClick ? 'hover:border-[#1877F2]/60 cursor-pointer' : ''
+        onClick ? 'hover:border-brand/60 cursor-pointer' : ''
       }`}
     >
       <p className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400 truncate">{label}</p>

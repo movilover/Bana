@@ -190,7 +190,7 @@ export function AdminBadgeManagement({
               disabled={!canManageBadges}
               checked={cfg[key]}
               onChange={(e) => setCfg((prev) => ({ ...prev, [key]: e.target.checked }))}
-              className="accent-[#1877F2] mt-1"
+              className="accent-brand-solid mt-1"
               aria-label={`${label} enabled`}
             />
           </label>
@@ -202,7 +202,7 @@ export function AdminBadgeManagement({
             type="button"
             disabled={saving}
             onClick={() => void saveConfig()}
-            className="px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white font-semibold disabled:opacity-60"
+            className="px-4 py-2 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white font-semibold disabled:opacity-60"
           >
             {saving ? 'Saving...' : 'Save Badge Settings'}
           </button>

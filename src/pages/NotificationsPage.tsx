@@ -68,7 +68,7 @@ export function NotificationsPage() {
           <button
             type="button"
             onClick={() => navigate('/login')}
-            className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold"
+            className="px-5 py-2.5 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold"
           >
             Sign In
           </button>
