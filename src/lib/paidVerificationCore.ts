@@ -52,8 +52,8 @@ export function validateSubmission(input: SubmissionInput, config: VerificationC
     errors.transactionId = 'Enter the transaction ID exactly as shown in your payment confirmation (letters and numbers, 6–40 characters).';
   }
   const sender = normalizeSenderNumber(input.senderNumber);
-  if (!/^\+?[0-9]{10,15}$/.test(sender)) {
-    errors.senderNumber = 'Enter the mobile number you paid from (10–15 digits).';
+  if (!/^\+?[0-9]{10,17}$/.test(sender)) {
+    errors.senderNumber = 'Enter the number or account you paid from (10–17 digits).';
   }
   const amount = Number(input.amount);
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -119,7 +119,7 @@ export function normalizeConfig(raw: any): VerificationConfig {
     feeAmount: Number(raw?.feeAmount) > 0 ? Number(raw.feeAmount) : 0,
     currency: String(raw?.currency || 'BDT'),
     generalInstructions: String(raw?.generalInstructions || ''),
-    methods: { bkash: method('bkash'), nagad: method('nagad'), rocket: method('rocket') },
+    methods: { bkash: method('bkash'), nagad: method('nagad'), rocket: method('rocket'), upay: method('upay'), bank: method('bank') },
     updatedAt: raw?.updatedAt,
     updatedBy: raw?.updatedBy,
   };

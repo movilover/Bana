@@ -327,11 +327,11 @@ export function MarketplacePage() {
     return (
       <div
         key={item.id}
-        className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col"
+        className="rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col"
       >
         <Link
           to={`/market/product/${item.id}`}
-          className="relative aspect-[4/3] w-full bg-neutral-100 dark:bg-neutral-950 overflow-hidden block"
+          className="relative aspect-square sm:aspect-[4/3] w-full bg-neutral-100 dark:bg-neutral-950 overflow-hidden block"
         >
           <ResilientImage
             src={item.imageUrls?.[0]}
@@ -401,7 +401,7 @@ export function MarketplacePage() {
             {isMine ? (
               <Link
                 to="/market?tab=seller"
-                className="w-full h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 text-xs font-medium flex items-center justify-center hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                className="w-full h-10 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-medium flex items-center justify-center hover:bg-neutral-50 dark:hover:bg-neutral-800"
               >
                 Manage in Seller Hub
               </Link>
@@ -411,7 +411,7 @@ export function MarketplacePage() {
                   type="button"
                   disabled={stock <= 0}
                   onClick={() => handleAddToCart(item)}
-                  className="flex-1 h-8 rounded-lg bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-40"
+                  className="flex-1 min-w-0 h-10 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold disabled:opacity-40"
                 >
                   {stock > 0 ? 'Add to Cart' : 'Out of Stock'}
                 </button>
@@ -419,7 +419,7 @@ export function MarketplacePage() {
                   type="button"
                   onClick={() => handleContactSeller(item)}
                   aria-label="Chat with seller"
-                  className="h-8 w-8 rounded-lg border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                  className="h-10 w-10 shrink-0 rounded-xl border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                 </button>
@@ -541,7 +541,7 @@ export function MarketplacePage() {
               </button>
             </div>
             {myOrders.length === 0 ? (
-              <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-12 text-center space-y-3">
+              <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-5 py-10 text-center space-y-3">
                 <Package className="w-8 h-8 mx-auto text-neutral-400" />
                 <h3 className="font-display font-bold text-base">No marketplace orders yet</h3>
                 <p className="text-xs text-neutral-500">
@@ -648,7 +648,7 @@ export function MarketplacePage() {
         ) : (
           <>
             {/* Dynamic Category Strip */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
               <button
                 type="button"
                 onClick={() => {
@@ -683,7 +683,7 @@ export function MarketplacePage() {
             </div>
 
             {selectedCatObj && selectedCatObj.subcategories.length > 0 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 <button
                   type="button"
                   onClick={() => setSubcategoryFilter('All')}
@@ -778,7 +778,7 @@ export function MarketplacePage() {
             </div>
 
             {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[1, 2, 3, 4].map((k) => (
                   <div key={k} className="h-72 rounded-2xl bg-neutral-100 dark:bg-neutral-900 animate-pulse" />
                 ))}
@@ -791,7 +791,7 @@ export function MarketplacePage() {
                     <h2 className="font-display font-bold text-base flex items-center gap-2">
                       <Store className="w-4 h-4 text-brand" /> Popular Seller Stores
                     </h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                       {stores.slice(0, 4).map((s) => (
                         <Link
                           key={s.id}
@@ -833,7 +833,7 @@ export function MarketplacePage() {
                     <h2 className="font-display font-bold text-base flex items-center gap-2">
                       <Clock className="w-4 h-4 text-neutral-500" /> Recently Viewed
                     </h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
                       {recentlyViewedProducts.map(renderProductCard)}
                     </div>
                   </section>
@@ -844,7 +844,7 @@ export function MarketplacePage() {
                     <h2 className="font-display font-bold text-base flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-brand" /> Recommended For You
                     </h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
                       {recommendedProducts.map(renderProductCard)}
                     </div>
                   </section>
@@ -855,7 +855,7 @@ export function MarketplacePage() {
                     <h2 className="font-display font-bold text-base flex items-center gap-2">
                       <TrendingUp className="w-4 h-4 text-emerald-600" /> Trending Products
                     </h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
                       {trendingProducts.map(renderProductCard)}
                     </div>
                   </section>
@@ -866,7 +866,7 @@ export function MarketplacePage() {
                     All New Arrivals ({filtered.length})
                   </h2>
                   {filtered.length === 0 ? (
-                    <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-12 text-center space-y-3 bg-white dark:bg-neutral-900">
+                    <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 px-5 py-10 text-center space-y-3 bg-white dark:bg-neutral-900">
                       <ShoppingBag className="w-8 h-8 mx-auto text-neutral-400" />
                       <h3 className="font-display font-bold text-base">No active marketplace listings yet</h3>
                       <p className="text-xs text-neutral-500">
@@ -874,14 +874,14 @@ export function MarketplacePage() {
                       </p>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
                       {filtered.map(renderProductCard)}
                     </div>
                   )}
                 </section>
               </div>
             ) : filtered.length === 0 ? (
-              <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-12 text-center space-y-3 bg-white dark:bg-neutral-900">
+              <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 px-5 py-10 text-center space-y-3 bg-white dark:bg-neutral-900">
                 <ShoppingBag className="w-8 h-8 mx-auto text-neutral-400" />
                 <h3 className="font-display font-bold text-base">
                   {activeTab === 'wishlist' ? 'Your wishlist is empty' : 'No matching products'}
@@ -893,7 +893,7 @@ export function MarketplacePage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
                 {filtered.map(renderProductCard)}
               </div>
             )}

@@ -594,7 +594,7 @@ function PaymentSettingsPanel({
     const feeNum = Number(fee);
     if (!Number.isFinite(feeNum) || feeNum <= 0) return onNotifyAction('Enter a verification fee greater than 0.');
     for (const id of PAYMENT_METHOD_IDS) {
-      if (cfg.methods[id].enabled && !/^\+?[0-9]{10,15}$/.test(cfg.methods[id].number.replace(/[\s-]/g, '')))
+      if (cfg.methods[id].enabled && !/^\+?[0-9]{10,17}$/.test(cfg.methods[id].number.replace(/[\s-]/g, '')))
         return onNotifyAction(`${PAYMENT_METHOD_LABELS[id]} is enabled but its number is missing or invalid.`);
     }
     if (cfg.enabled && !PAYMENT_METHOD_IDS.some((id) => cfg.methods[id].enabled))

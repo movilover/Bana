@@ -32,19 +32,17 @@ jobs:
           node-version: '24'
 
       - uses: actions/configure-pages@v5
+        id: pages
 
       - name: Work out base path and public URLs
         id: base
         run: |
-          REPO="${GITHUB_REPOSITORY#*/}"
-          OWNER="${GITHUB_REPOSITORY_OWNER}"
-          if [[ "$REPO" == *.github.io ]]; then
-            echo "path=/" >> "$GITHUB_OUTPUT"
-            echo "origin=https://${REPO}" >> "$GITHUB_OUTPUT"
-          else
-            echo "path=/${REPO}/" >> "$GITHUB_OUTPUT"
-            echo "origin=https://${OWNER}.github.io/${REPO}" >> "$GITHUB_OUTPUT"
-          fi
+          # configure-pages reports the real address, including a custom domain
+          echo "path=${PAGES_PATH%/}/" >> "$GITHUB_OUTPUT"
+          echo "origin=${PAGES_URL%/}" >> "$GITHUB_OUTPUT"
+        env:
+          PAGES_PATH: ${{ steps.pages.outputs.base_path }}
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
 
       - name: Install dependencies (user site + admin)
         run: |
@@ -64,6 +62,7 @@ jobs:
           VITE_USER_SITE_URL: ${{ vars.VITE_USER_SITE_URL || steps.base.outputs.origin }}
           VITE_FIREBASE_PLAN_MODE: ${{ vars.VITE_FIREBASE_PLAN_MODE || 'spark' }}
           VITE_ENABLE_CLOUD_FUNCTIONS: ${{ vars.VITE_ENABLE_CLOUD_FUNCTIONS || 'false' }}
+          VITE_MEDIA_WORKER_URL: ${{ vars.VITE_MEDIA_WORKER_URL }}
           VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL }}
           VITE_MEDIA_BROKER_URL: ${{ vars.VITE_MEDIA_BROKER_URL }}
           VITE_CALLING_PROVIDER: ${{ vars.VITE_CALLING_PROVIDER || 'webrtc_builtin' }}

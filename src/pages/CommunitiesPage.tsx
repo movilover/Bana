@@ -469,7 +469,7 @@ export function CommunitiesPage() {
               ))}
             </div>
           ) : filteredEvents.length === 0 ? (
-            <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-12 text-center space-y-3 bg-white dark:bg-neutral-900">
+            <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 px-5 py-10 text-center space-y-3 bg-white dark:bg-neutral-900">
               <Calendar className="w-8 h-8 mx-auto text-neutral-400" />
               <h3 className="font-display font-bold text-base">No upcoming events found</h3>
               <p className="text-xs text-neutral-500">
@@ -556,7 +556,7 @@ export function CommunitiesPage() {
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-12 text-center space-y-3 bg-white dark:bg-neutral-900">
+          <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 px-5 py-10 text-center space-y-3 bg-white dark:bg-neutral-900">
             <Users className="w-8 h-8 mx-auto text-neutral-400" />
             <h3 className="font-display font-bold text-base">No communities found</h3>
             <p className="text-xs text-neutral-500">

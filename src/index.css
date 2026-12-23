@@ -225,3 +225,8 @@
 
 /* BANA dark palette */
 .dark { --color-neutral-950: #101827; --color-neutral-900: #172235; --color-neutral-800: #2B3A50; }
+
+/* Stops mobile browsers from zooming the page when a field is focused */
+@media (max-width: 639px) {
+  input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea { font-size: 16px; }
+}

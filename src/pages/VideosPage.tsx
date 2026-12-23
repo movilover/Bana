@@ -1,3 +1,4 @@
+import { useWithViews } from '@/src/lib/useWithViews';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { collection, doc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
@@ -107,7 +108,8 @@ function Section({
 export function VideosPage() {
   const { firebaseUser, settings } = useAuth();
   const feedHides = useFeedHides();
-  const [raw, setRaw] = useState<BanaReel[]>([]);
+  const [storedRaw, setRaw] = useState<BanaReel[]>([]);
+  const raw = useWithViews(storedRaw);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [chip, setChip] = useState<Chip>('all');

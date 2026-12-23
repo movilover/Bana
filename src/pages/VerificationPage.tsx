@@ -1,3 +1,6 @@
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '@/src/firebase';
+import { VerifiedBadge } from '@/src/components/common/BanaLogo';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BadgeCheck, CheckCircle2, ChevronLeft, Clock, Copy, Info, Loader2, ShieldCheck, XCircle } from 'lucide-react';
@@ -45,7 +48,20 @@ export function VerificationPage() {
   const uid = firebaseUser?.uid || '';
   const liveVerified = useLiveVerified(uid);
 
-  const [config, setConfig] = useState<VerificationConfig | null>(null);
+  const [baseConfig, setConfig] = useState<VerificationConfig | null>(null);
+  const [plans, setPlans] = useState<any[]>([]);
+  const [planId, setPlanId] = useState('');
+  const plan = plans.find((p) => p.id === planId) || plans[0];
+  // The chosen plan's price is the fee for everything below (display, validation, submission).
+  const config = baseConfig && plan ? { ...baseConfig, feeAmount: plan.price } : baseConfig;
+  useEffect(() => {
+    getDocs(query(collection(db, 'verificationPlans'), where('active', '==', true)))
+      .then((s) => setPlans(s.docs.map((d) => ({ ...d.data(), id: d.id })).sort((a: any, b: any) => a.price - b.price)))
+      .catch(() => setPlans([]));
+  }, []);
+  useEffect(() => {
+    if (plan) setAmount(String(plan.price));
+  }, [plan?.id]);
   const [configLoaded, setConfigLoaded] = useState(false);
   const [statusDoc, setStatusDoc] = useState<VerificationStatusDoc | null>(null);
   const [apps, setApps] = useState<PaidVerificationApplication[]>([]);
@@ -126,7 +142,9 @@ export function VerificationPage() {
     if (Object.keys(found).length) return;
     setSubmitting(true);
     try {
+      if (!plan) return;
       await submitPaidVerification({
+        plan,
         uid,
         username: profile.username,
         displayName: profile.displayName,
@@ -241,6 +259,17 @@ export function VerificationPage() {
               </p>
             ) : (
               <>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {plans.map((p) => (
+                    <button key={p.id} type="button" aria-pressed={plan?.id === p.id} onClick={() => setPlanId(p.id)}
+                      className={`text-left rounded-2xl border p-3 ${plan?.id === p.id ? 'border-brand ring-2 ring-brand/30' : 'border-neutral-200 dark:border-neutral-700'}`}>
+                      <span className="flex items-center gap-2 text-sm font-semibold"><VerifiedBadge icon={p.icon} color={p.color} />{p.name}</span>
+                      <span className="block text-xs mt-1">{formatMoney(p.price, baseConfig!.currency)} for {p.months} month(s)</span>
+                      <span className="block text-xs text-neutral-500 whitespace-pre-wrap">{p.benefits}</span>
+                    </button>
+                  ))}
+                </div>
+                {!plan && <p className="text-sm text-neutral-500">No verification plans are available yet.</p>}
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="font-display font-semibold text-sm">Verification fee</h2>
                   <p className="font-display font-extrabold text-2xl text-neutral-950 dark:text-white">
@@ -253,7 +282,7 @@ export function VerificationPage() {
 
                 <div>
                   <h3 className="text-xs font-semibold text-neutral-500 mb-2">1. Choose how you will pay</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                     {enabledMethods.map((id) => (
                       <button
                         key={id}

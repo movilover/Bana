@@ -1,3 +1,4 @@
+import { VerificationPlans } from '@/src/components/admin/VerificationPlans';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
@@ -1139,6 +1140,8 @@ export function AdminPage() {
               )}
 
               {activeMod === 'paid_verifications' && (
+                <>
+                <VerificationPlans canEdit={adminRole === 'super_admin'} />
                 <AdminPaidVerificationSection
                   currentUid={firebaseUser.uid}
                   canManage={canPerformAdminAction(adminRole, 'manage_paid_verifications')}
@@ -1149,6 +1152,7 @@ export function AdminPage() {
                   onNotifyAction={notifyAction}
                   onAskConfirm={askConfirm}
                 />
+                </>
               )}
 
               {activeMod === 'content' && (

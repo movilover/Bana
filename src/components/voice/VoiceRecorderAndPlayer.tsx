@@ -31,6 +31,15 @@ export function VoiceRecorder({
   const [liveBars, setLiveBars] = useState<number[]>(() => Array.from({ length: 36 }, () => 8));
   const liveTimerRef = useRef<number | null>(null);
   const discardRef = useRef(false);
+  const [paused, setPaused] = useState(false);
+  const isPaused = () => mediaRecorderRef.current?.state === 'paused';
+  const togglePause = () => {
+    const r = mediaRecorderRef.current;
+    if (!r || r.state === 'inactive') return;
+    if (r.state === 'paused') r.resume();
+    else r.pause();
+    setPaused(r.state === 'paused');
+  };
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -100,17 +109,20 @@ export function VoiceRecorder({
       };
 
       recorder.start(250);
+      setPaused(false);
       setSeconds(0);
       setStatus('recording');
 
       // Live level meter for the recording screen (display only; the saved waveform logic below is unchanged).
       liveTimerRef.current = window.setInterval(() => {
+        if (isPaused()) return;
         analyser.getByteFrequencyData(dataArray);
         const level = Math.round((Array.from(dataArray).reduce((a, v) => a + v, 0) / Math.max(1, dataArray.length) / 255) * 100);
         setLiveBars((prev) => [...prev.slice(1), Math.max(8, Math.min(100, level + 12))]);
       }, 120);
 
       timerRef.current = window.setInterval(() => {
+        if (isPaused()) return;
         analyser.getByteFrequencyData(dataArray);
         const avg = Math.round(
           (Array.from(dataArray).reduce((acc, v) => acc + v, 0) / Math.max(1, dataArray.length) / 255) * 100
@@ -241,43 +253,23 @@ export function VoiceRecorder({
       )}
 
       {status === 'recording' && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-center gap-2">
-            <span className="inline-flex h-2.5 w-2.5 rounded-full bg-red-600 animate-pulse" aria-hidden="true" />
-            <span className="text-xs font-medium text-neutral-500">Recording</span>
-            <span className="text-sm font-mono tabular-nums font-semibold text-neutral-900 dark:text-neutral-100">
-              {fmt(seconds)} / 3:00
-            </span>
-          </div>
-          <div className="flex items-center justify-center gap-[3px] h-12" aria-hidden="true">
+        <div className="flex items-center gap-2 min-w-0">
+          <button type="button" onClick={cancelWhileRecording} aria-label="Discard recording" className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center bg-neutral-100 dark:bg-neutral-800">
+            <Trash2 className="w-4 h-4" />
+          </button>
+          <span className={`h-2 w-2 shrink-0 rounded-full bg-red-600 ${paused ? '' : 'animate-pulse'}`} aria-hidden="true" />
+          <span className="text-xs font-mono tabular-nums font-semibold">{fmt(seconds)}</span>
+          <div className="flex-1 min-w-0 flex items-center justify-end gap-[2px] h-9 overflow-hidden" aria-hidden="true">
             {liveBars.map((v, i) => (
-              <span key={i} className="w-[3px] rounded-full bg-brand-solid transition-[height] duration-100" style={{ height: `${v}%` }} />
+              <span key={i} className="w-[3px] shrink-0 rounded-full bg-brand-solid" style={{ height: `${v}%` }} />
             ))}
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={cancelWhileRecording}
-              aria-label="Cancel recording"
-              className="h-10 w-10 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 flex items-center justify-center"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <span className="relative inline-flex">
-              <span className="absolute -inset-2 rounded-full bg-brand/15 animate-ping" aria-hidden="true" />
-              <button type="button" onClick={stopRecording} aria-label="Stop recording and review" className={ringBtn}>
-                <Square className="w-6 h-6 fill-current" />
-              </button>
-            </span>
-            <button
-              type="button"
-              onClick={stopRecording}
-              aria-label="Finish recording"
-              className="h-10 w-10 rounded-full bg-brand/10 text-brand flex items-center justify-center"
-            >
-              <Check className="w-4 h-4" />
-            </button>
-          </div>
+          <button type="button" onClick={togglePause} aria-label={paused ? 'Resume recording' : 'Pause recording'} className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center bg-neutral-100 dark:bg-neutral-800">
+            {paused ? <Mic className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+          </button>
+          <button type="button" onClick={stopRecording} aria-label="Finish and review" className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center bg-brand-solid text-white">
+            <Check className="w-4 h-4" />
+          </button>
         </div>
       )}
 
@@ -414,7 +406,7 @@ export function VoicePlayer({
   return (
     <div
       className={`flex items-center gap-2.5 ${
-        inBubble ? 'min-w-[200px]' : 'rounded-2xl px-2.5 py-2 bg-[#EEF2F8] dark:bg-neutral-900/70'
+        inBubble ? 'w-56 max-w-full min-w-0' : 'rounded-2xl px-2.5 py-2 bg-[#EEF2F8] dark:bg-neutral-900/70'
       } ${mine ? 'text-white' : 'text-neutral-900 dark:text-neutral-100'}`}
     >
       <audio
@@ -438,7 +430,14 @@ export function VoicePlayer({
         {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
       </button>
 
-      <div className="flex-1 flex items-center gap-0.5 h-7 min-w-[90px]" role="slider" aria-label="Voice playback progress" aria-valuenow={Math.round(progressRatio * 100)} aria-valuemin={0} aria-valuemax={100}>
+      <div className="flex-1 flex items-center gap-0.5 h-7 min-w-0 relative" role="group" aria-label="Voice playback progress" aria-valuenow={Math.round(progressRatio * 100)} aria-valuemin={0} aria-valuemax={100}>
+        <input type="range" min={0} max={durationSeconds || 1} step={0.1} value={currentTime} aria-label="Seek voice message"
+          className="absolute inset-0 z-10 w-full opacity-0 cursor-pointer"
+          onChange={(e) => {
+            const t = Number(e.target.value);
+            if (audioRef.current) audioRef.current.currentTime = t;
+            setCurrentTime(t);
+          }} />
         {bars.map((val, idx) => {
           const active = idx / Math.max(1, bars.length) <= progressRatio;
           return (
@@ -462,6 +461,7 @@ export function VoicePlayer({
         })}
       </div>
 
+      <Mic className="w-3 h-3 shrink-0 opacity-60" aria-hidden="true" />
       <span className={`text-[11px] font-mono tabular-nums shrink-0 ${mine ? 'text-white/90' : 'text-neutral-600 dark:text-neutral-400'}`}>
         {playing ? fmt(currentTime) : fmt(durationSeconds)}
       </span>

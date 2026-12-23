@@ -176,9 +176,9 @@ export function CartDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex justify-end">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-end sm:items-stretch justify-end">
       <div
-        className="w-full max-w-md bg-white dark:bg-neutral-950 border-l border-neutral-200 dark:border-neutral-800 h-full flex flex-col shadow-2xl"
+        className="w-full max-w-md bg-white dark:bg-neutral-950 sm:border-l border-neutral-200 dark:border-neutral-800 h-[90dvh] sm:h-full rounded-t-3xl sm:rounded-none overflow-hidden flex flex-col shadow-2xl"
         role="dialog"
         aria-label="Shopping Cart"
       >

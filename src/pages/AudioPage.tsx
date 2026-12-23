@@ -1,3 +1,4 @@
+import { useWithViews } from '@/src/lib/useWithViews';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Bookmark, BookmarkCheck, ChevronRight, Film, Loader2, Music2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
@@ -23,7 +24,8 @@ export function AudioPage() {
   const navigate = useNavigate();
   const { firebaseUser, openAuthModal } = useAuth();
   const [original, setOriginal] = useState<BanaReel | null>(null);
-  const [used, setUsed] = useState<BanaReel[]>([]);
+  const [storedUsed, setUsed] = useState<BanaReel[]>([]);
+  const used = useWithViews(storedUsed);
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);

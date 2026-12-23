@@ -1,3 +1,4 @@
+import { useWithViews } from '@/src/lib/useWithViews';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -85,8 +86,10 @@ export function CreatorStudioPage() {
     setSearchParams({ tab });
   };
 
-  const [posts, setPosts] = useState<BanaPost[]>([]);
-  const [reels, setReels] = useState<BanaReel[]>([]);
+  const [storedPosts, setPosts] = useState<BanaPost[]>([]);
+  const posts = useWithViews(storedPosts, 'post');
+  const [storedReels, setReels] = useState<BanaReel[]>([]);
+  const reels = useWithViews(storedReels);
   const [application, setApplication] = useState<CreatorApplication | null>(null);
   const [policy, setPolicy] = useState<MonetizationPolicy>(DEFAULT_MONETIZATION_POLICY);
   const [eligibility, setEligibility] = useState<CreatorEligibilityRecord | null>(null);

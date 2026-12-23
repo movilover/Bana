@@ -1,3 +1,5 @@
+import { purgeMedia } from '@/src/lib/purgeMedia';
+import { useLiveReactions } from '@/src/lib/useLiveReactions';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { MidRollAd } from '@/src/components/ads/MidRollAd';
 import { TEXT_THEME_MAX_CHARS, getTextPostTheme, textPostFontClass } from '@/src/lib/textPostThemes';
@@ -165,14 +167,17 @@ export function PostCard({
   const [userReaction, setUserReaction] = useState<ReactionType | null>(null);
   const [reactionsOpen, setReactionsOpen] = useState(false);
   const [gridExpanded, setGridExpanded] = useState(false);
-  const [reactionsSummary, setReactionsSummary] = useState<Record<string, number>>(post.reactionsSummary || {});
+  const liveReactions = useLiveReactions(post.id);
+  const [storedSummary, setReactionsSummary] = useState<Record<string, number>>(post.reactionsSummary || {});
   const [saved, setSaved] = useState(false);
   // In-flight guards: prevent double-tap duplicate writes and count drift.
   const reactBusy = useRef(false);
   const saveBusy = useRef(false);
   const commentBusy = useRef(false);
   const [following, setFollowing] = useState(false);
-  const [likesCount, setLikesCount] = useState(post.likesCount || 0);
+  const [storedLikes, setLikesCount] = useState(post.likesCount || 0);
+  const likesCount = liveReactions?.total ?? storedLikes;
+  const reactionsSummary = liveReactions?.summary ?? storedSummary;
   const [commentsCount, setCommentsCount] = useState(post.commentsCount || 0);
   // Real comment count (the stored counter is not maintained on the Spark plan, so it used to reset on refresh).
   const shownCommentsCount = useLiveCommentCount(post.id, commentsCount, commentsCount);
@@ -644,6 +649,7 @@ export function PostCard({
     if (!isOwner) return;
     setDeletingPost(true);
     try {
+      await purgeMedia('posts', post.id);
       await deleteDoc(doc(db, 'posts', post.id));
       toast.success('Post deleted.');
       setConfirmDeleteOpen(false);

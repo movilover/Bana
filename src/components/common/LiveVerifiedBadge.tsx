@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MonetizationBadge, OfficialBadge, PaidVerifiedBadge } from '@/src/components/common/BanaLogo';
+import { MonetizationBadge, OfficialBadge, PaidVerifiedBadge, VerifiedBadge } from '@/src/components/common/BanaLogo';
 import { useLiveBadges } from '@/src/lib/verifiedStatus';
 import { DEFAULT_BADGE_CONFIG, getBadgeConfig, type BadgeConfig } from '@/src/lib/badgeConfig';
 
@@ -36,7 +36,7 @@ export function LiveVerifiedBadge({ uid, size = 14 }: { uid?: string | null; siz
   return (
     <span className="inline-flex items-center gap-0.5 shrink-0">
       {show.official && <OfficialBadge size={size} />}
-      {show.paid && <PaidVerifiedBadge size={size} />}
+      {show.paid && (info.badgeIcon ? <VerifiedBadge size={size} icon={info.badgeIcon} color={info.badgeColor} /> : <PaidVerifiedBadge size={size} />)}
       {show.monetization && <MonetizationBadge size={size} />}
     </span>
   );

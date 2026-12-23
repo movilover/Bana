@@ -1,0 +1,12 @@
+name = "bana-media"
+main = "index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Comma separated. Add your Vercel or Render address if you use one.
+ALLOWED_ORIGINS = "https://movilover.github.io"
+# Days an expired story stays (for the highlights archive) before it is permanently deleted.
+KEEP_ARCHIVE_DAYS = "forever"
+
+[triggers]
+crons = ["*/10 * * * *"]

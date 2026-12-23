@@ -1,3 +1,6 @@
+import { useReelViews } from '@/src/lib/useReelViews';
+import { purgeMedia } from '@/src/lib/purgeMedia';
+import { useLiveReactions } from '@/src/lib/useLiveReactions';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildShareUrl } from '@/src/lib/shareUrl';
 import { useFeedHides } from '@/src/lib/feedHides';
@@ -133,7 +136,7 @@ function ReelSlide({
 
   const [userReaction, setUserReaction] = useState<ReactionType | null>(null);
   const [saved, setSaved] = useState(false);
-  const [likesCount, setLikesCount] = useState(reel.likesCount || 0);
+  const [storedLikes, setLikesCount] = useState(reel.likesCount || 0);
   const [buffering, setBuffering] = useState(true);
   const [slowNetworkHint, setSlowNetworkHint] = useState(false);
   const [videoError, setVideoError] = useState(false);
@@ -180,6 +183,9 @@ function ReelSlide({
   const lastLikeAtRef = useRef(0);
   // Real comment count (the stored counter is not maintained on the Spark plan).
   const shownComments = useLiveCommentCount(reel.id, liveCounts?.comments ?? reel.commentsCount, liveCounts?.comments, isActive);
+  const liveReactions = useLiveReactions(reel.id, isActive);
+  const viewsShown = useReelViews(reel.id, reel.viewsCount, isActive);
+  const likesCount = liveReactions?.total ?? storedLikes;
   useEffect(() => {
     setLiveCounts(null);
     if (!isActive) return;
@@ -896,7 +902,8 @@ function ReelSlide({
                     onClick={async () => {
                       if (!confirmDelete) return setConfirmDelete(true);
                       try {
-                        await deleteDoc(doc(db, 'reels', reel.id));
+                        await purgeMedia('reels', reel.id);
+      await deleteDoc(doc(db, 'reels', reel.id));
                         window.location.assign(`${import.meta.env.BASE_URL}profile/${reel.authorUsername}`);
                       } catch {
                         setConfirmDelete(false);
@@ -1063,7 +1070,7 @@ function ReelSlide({
               </span>
             </Link>
             <span className="shrink-0">·</span>
-            <span className="font-mono tabular-nums shrink-0">{formatCompactNumber(reel.viewsCount)} views</span>
+            <span className="font-mono tabular-nums shrink-0">{formatCompactNumber(viewsShown)} views</span>
           </div>
           <span className="font-mono tabular-nums shrink-0 text-[10px] text-white/75">
             {formatDurationClock(currentTime)} / {formatDurationClock(duration)}

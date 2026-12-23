@@ -73,6 +73,8 @@ export interface BanaUser {
   showLocation?: boolean;
   profileLayout?: 'list' | 'grid';
   profileAccent?: ProfileAccent;
+  socials?: Record<string, string>;
+  customLinks?: { title: string; url: string }[];
   pinnedPostId?: string;
   featuredPostIds?: string[];
   highlights?: string[];

@@ -16,6 +16,8 @@ import { db } from '@/src/firebase';
 
 export interface LiveBadgeInfo {
   verified: boolean;
+  badgeIcon?: string;
+  badgeColor?: string;
   verificationType?: string;
   creator: boolean;
 }
@@ -42,7 +44,9 @@ function setValue(entry: Entry, v: LiveBadgeInfo | undefined) {
 
 function toInfo(data: Record<string, any> | undefined): LiveBadgeInfo {
   return {
-    verified: data?.isVerified === true,
+    verified: data?.isVerified === true && !(data?.verificationType === 'paid' && data?.verifiedUntil?.toMillis?.() < Date.now()),
+      badgeIcon: data?.badgeIcon as string | undefined,
+      badgeColor: data?.badgeColor as string | undefined,
     verificationType: typeof data?.verificationType === 'string' ? data.verificationType : undefined,
     creator: data?.isCreator === true,
   };

@@ -1,3 +1,4 @@
+import { useReelViews } from '@/src/lib/useReelViews';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -476,7 +477,7 @@ export function SavedPage() {
 
                       <div className="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800 text-xs text-neutral-500">
                         <span className="font-mono tabular-nums">
-                          {formatCompactNumber(reel.viewsCount)} views · {formatCompactNumber(reel.likesCount)} likes
+                          <SavedViews id={reel.id} stored={reel.viewsCount} /> views · {formatCompactNumber(reel.likesCount)} likes
                         </span>
                         <Link
                           to="/reels"
@@ -511,4 +512,8 @@ export function SavedPage() {
       </div>
     </AppShell>
   );
+}
+
+function SavedViews({ id, stored }: { id: string; stored?: number }) {
+  return <>{formatCompactNumber(useReelViews(id, stored))}</>;
 }

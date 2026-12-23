@@ -1,3 +1,4 @@
+import { deleteField, Timestamp } from 'firebase/firestore';
 import {
   addDoc,
   collection,
@@ -124,6 +125,7 @@ export async function submitPaidVerification(params: {
   displayName: string;
   input: SubmissionInput;
   config: VerificationConfig;
+  plan: { id: string; months: number };
 }): Promise<string> {
   const { uid, input, config } = params;
   const errors = validateSubmission(input, config);
@@ -147,6 +149,8 @@ export async function submitPaidVerification(params: {
     senderNumber: normalizeSenderNumber(input.senderNumber),
     amount: Number(input.amount),
     currency: config.currency,
+    planId: params.plan.id,
+    planMonths: params.plan.months,
     reference: input.reference.trim().slice(0, 300),
     status: 'payment_pending',
     history: [{ status: 'payment_pending', note: 'Payment details submitted by user.', actorUid: uid, at }],
@@ -290,7 +294,18 @@ export async function approveApplication(app: PaidVerificationApplication, actor
     applicationId: app.id,
     updatedAt: serverTimestamp(),
   });
-  batch.update(doc(db, 'users', app.uid), { isVerified: true, verificationType: 'paid', updatedAt: serverTimestamp() });
+  const { planId, planMonths } = app as any;
+  const plan = planId ? (await getDoc(doc(db, 'verificationPlans', planId))).data() : undefined;
+  const until = new Date();
+  until.setMonth(until.getMonth() + (planMonths || 1));
+  batch.update(doc(db, 'users', app.uid), {
+    isVerified: true,
+    verificationType: 'paid',
+    verifiedUntil: Timestamp.fromDate(until),
+    badgeIcon: plan?.icon || 'check',
+    badgeColor: plan?.color || '#0866FF',
+    updatedAt: serverTimestamp(),
+  });
   stageAudit(
     batch, `${app.id}_verified`, actorUid, audit,
     'paid_verification_approved', 'paidVerificationApplication', app.id,
@@ -341,7 +356,7 @@ export async function revokeVerification(app: PaidVerificationApplication, actor
     applicationId: app.id,
     updatedAt: serverTimestamp(),
   });
-  batch.update(doc(db, 'users', app.uid), { isVerified: false, updatedAt: serverTimestamp() });
+  batch.update(doc(db, 'users', app.uid), { isVerified: false, verifiedUntil: deleteField(), badgeIcon: deleteField(), badgeColor: deleteField(), updatedAt: serverTimestamp() });
   stageAudit(batch, `${app.id}_revoked`, actorUid, audit, 'paid_verification_revoked', 'paidVerificationApplication', app.id, `Revoked @${app.username || app.uid}: ${trimmed.slice(0, 200)}`);
   await batch.commit();
   await notifyUser(app, actorUid, 'Verification Removed', `Your verified status was removed: ${trimmed}`);

@@ -393,7 +393,7 @@ service cloud.firestore {
           && getAfter(auditPath(incoming().lastVerificationAuditId)).data.action
               == (incoming().isVerified == true ? 'verification_manual_granted' : 'verification_manual_revoked'))
         || (canManagePaidVerification()
-          && incoming().diff(existing()).affectedKeys().hasOnly(['isVerified', 'verificationType', 'updatedAt'])
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isVerified', 'verificationType', 'verifiedUntil', 'badgeIcon', 'badgeColor', 'updatedAt'])
           && existsAfter(pvStatusPath(incoming().uid))
           && (incoming().isVerified == true
               ? (getAfter(pvStatusPath(incoming().uid)).data.status == 'verified' && incoming().verificationType == 'paid')
@@ -438,6 +438,9 @@ service cloud.firestore {
             'coverUrl',
             'location',
             'website',
+            'socials',
+            'customLinks',
+            'workplace',
             'interests',
             'creatorCategory',
             'onboardingCompleted',
@@ -463,6 +466,9 @@ service cloud.firestore {
           && isValidString(incoming().displayName, 1, 80)
           && isValidString(incoming().username, 3, 30)
           && incoming().username.matches('^[a-z0-9_\\.]+$')
+          && incoming().get('socials', {}) is map && incoming().get('socials', {}).size() <= 4
+          && incoming().get('customLinks', []) is list && incoming().get('customLinks', []).size() <= 5
+          && incoming().get('workplace', '') is string && incoming().get('workplace', '').size() <= 80
           && incoming().updatedAt == request.time
         )
       );
@@ -2071,6 +2077,19 @@ service cloud.firestore {
     // A transaction ID is an unverified claim. Only canManagePaidVerification() staff can move a
     // claim to 'verified', and only by writing application + status + user atomically (see getAfter checks).
     // =========================================================
+    match /verificationPlans/{planId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isSuperAdmin()
+        && incoming().keys().hasOnly(['name', 'icon', 'color', 'price', 'months', 'benefits', 'active', 'updatedAt'])
+        && isValidString(incoming().name, 1, 40) && incoming().icon in ['check', 'star', 'gold', 'crown']
+        && incoming().color.matches('^#[0-9a-fA-F]{6}$')
+        && incoming().price is number && incoming().price > 0 && incoming().price <= 1000000
+        && incoming().months is int && incoming().months >= 1 && incoming().months <= 24
+        && incoming().benefits is string && incoming().benefits.size() <= 500
+        && incoming().active is bool && incoming().updatedAt == request.time;
+      allow delete: if isSuperAdmin();
+    }
+
     match /verificationConfig/{configId} {
       // Signed-in users must read it to see the fee / where to pay. Not readable by signed-out visitors.
       allow get: if isSignedIn() && configId == 'settings';
@@ -2082,7 +2101,7 @@ service cloud.firestore {
         && isValidString(incoming().currency, 3, 3)
         && incoming().generalInstructions is string && incoming().generalInstructions.size() <= 1500
         && incoming().methods is map
-        && incoming().methods.keys().hasOnly(['bkash', 'nagad', 'rocket'])
+        && incoming().methods.keys().hasOnly(['bkash', 'nagad', 'rocket', 'upay', 'bank'])
         && incoming().updatedBy == request.auth.uid
         && incoming().updatedAt == request.time;
       allow delete: if false;
@@ -2096,17 +2115,20 @@ service cloud.firestore {
       // via an enabled method, together with their status pointer and the transaction lock (same batch).
       allow create: if isVerified() && isValidId(appId)
         && isOwner(incoming().uid)
-        && incoming().keys().hasOnly(['uid', 'username', 'displayName', 'method', 'transactionId', 'transactionKey', 'senderNumber', 'amount', 'currency', 'reference', 'status', 'history', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'username', 'displayName', 'method', 'transactionId', 'transactionKey', 'senderNumber', 'amount', 'currency', 'reference', 'status', 'history', 'createdAt', 'updatedAt', 'planId', 'planMonths'])
         && incoming().status == 'payment_pending'
         && incoming().createdAt == request.time && incoming().updatedAt == request.time
         && pvConfig().get('enabled', false) == true
-        && incoming().method in ['bkash', 'nagad', 'rocket']
+        && incoming().method in ['bkash', 'nagad', 'rocket', 'upay', 'bank']
         && pvConfig().methods[incoming().method].get('enabled', false) == true
-        && incoming().amount == pvConfig().feeAmount
+        && incoming().planId is string
+        && get(/databases/$(database)/documents/verificationPlans/$(incoming().planId)).data.active == true
+        && incoming().amount == get(/databases/$(database)/documents/verificationPlans/$(incoming().planId)).data.price
+        && incoming().planMonths == get(/databases/$(database)/documents/verificationPlans/$(incoming().planId)).data.months
         && incoming().currency == pvConfig().currency
         && incoming().transactionId is string && incoming().transactionId.matches('^[A-Z0-9]{6,40}$')
         && incoming().transactionKey == incoming().method + '__' + incoming().transactionId
-        && incoming().senderNumber is string && incoming().senderNumber.matches('^[+]?[0-9]{10,15}$')
+        && incoming().senderNumber is string && incoming().senderNumber.matches('^[+]?[0-9]{10,17}$')
         && incoming().reference is string && incoming().reference.size() <= 300
         && isValidString(incoming().username, 0, 40) && isValidString(incoming().displayName, 0, 80)
         && incoming().history is list && incoming().history.size() == 1
@@ -2172,7 +2194,7 @@ service cloud.firestore {
         && isOwner(incoming().uid)
         && incoming().keys().hasOnly(['uid', 'applicationId', 'method', 'createdAt'])
         && incoming().createdAt == request.time
-        && incoming().method in ['bkash', 'nagad', 'rocket']
+        && incoming().method in ['bkash', 'nagad', 'rocket', 'upay', 'bank']
         && getAfter(/databases/$(database)/documents/paidVerificationApplications/$(incoming().applicationId)).data.transactionKey == claimId
         && getAfter(/databases/$(database)/documents/paidVerificationApplications/$(incoming().applicationId)).data.uid == request.auth.uid;
       allow update: if false;

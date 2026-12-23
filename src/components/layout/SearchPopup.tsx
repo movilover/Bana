@@ -1,3 +1,4 @@
+import { useWithViews } from '@/src/lib/useWithViews';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -82,7 +83,8 @@ export function SearchPopup({
   const [suggestedCreators, setSuggestedCreators] = useState<BanaUser[]>([]);
   const [posts, setPosts] = useState<BanaPost[]>([]);
   const [communities, setCommunities] = useState<BanaCommunity[]>([]);
-  const [reels, setReels] = useState<BanaReel[]>([]);
+  const [storedReels, setReels] = useState<BanaReel[]>([]);
+  const reels = useWithViews(storedReels);
   const [hashtags, setHashtags] = useState<{ tag: string; count: number }[]>([]);
 
   useEffect(() => {

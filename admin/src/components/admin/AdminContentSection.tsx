@@ -1,3 +1,4 @@
+import { purgeMedia } from '@/src/lib/purgeMedia';
 import React, { useMemo, useState } from 'react';
 import { Film, Flag, Search, Trash2 } from 'lucide-react';
 import { deleteDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
@@ -69,6 +70,7 @@ export function AdminContentSection({
     action: 'remove' | 'restore' | 'delete',
     reason: string
   ) => {
+    if (action === 'delete' && (colName === 'posts' || colName === 'reels')) await purgeMedia(colName, docId);
     try {
       await invokeCloudFunction('adminModerateContent', {
         collectionName: colName,

@@ -1,3 +1,4 @@
+import { purgeMedia } from '@/src/lib/purgeMedia';
 import { sendStoryMessage } from '@/src/lib/storyMessage';
 import { ShareToMessengerModal } from './ShareToMessengerModal';
 import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
@@ -490,6 +491,7 @@ export function StoryCarousel({
     setDeleting(true);
     try {
       // Remove from active 24h stories feed while keeping archival backup copy under retention policy
+      await purgeMedia('stories', activeStory.id);
       await deleteDoc(doc(db, 'stories', activeStory.id));
       await updateDoc(doc(db, 'storyBackups', activeStory.id), {
         expiredFromFeed: true,

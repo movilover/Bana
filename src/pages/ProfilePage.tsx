@@ -1,3 +1,5 @@
+import { useWithViews } from '@/src/lib/useWithViews';
+import { purgeMedia } from '@/src/lib/purgeMedia';
 import { submitReport } from '@/src/lib/reports';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useFeedHides } from '@/src/lib/feedHides';
@@ -61,6 +63,7 @@ import {
 import { db } from '@/src/firebase';
 import { getDocsWithIndexFallback, sortByCreatedAtDesc } from '@/src/lib/firestoreQuery';
 import { useAuth, sanitizeUsername } from '@/src/contexts/AuthContext';
+import { ProfileLinks, LinksEditor, getLinks, type CustomLink } from '@/src/components/profile/ProfileLinks';
 import { ProfileHighlights } from '@/src/components/profile/ProfileHighlights';
 import { useToast } from '@/src/contexts/ToastContext';
 import {
@@ -110,7 +113,7 @@ import {
 import { fetchLiveFollowCounts } from '@/src/lib/socialCounts';
 import { useLiveVerified } from '@/src/lib/verifiedStatus';
 
-type ProfileTab = 'posts' | 'reels' | 'photos' | 'videos' | 'about' | 'friends' | 'saved' | 'analytics';
+type ProfileTab = 'links' | 'posts' | 'reels' | 'photos' | 'videos' | 'about' | 'friends' | 'saved' | 'analytics';
 type ConnectionsTab = 'followers' | 'following' | 'friends' | 'mutual' | 'requests';
 
 const ACCENT_COVERS: Record<ProfileAccent, string> = {
@@ -142,7 +145,8 @@ export function ProfilePage() {
   // Live, server-authoritative verification (updates on grant/revoke without a reload).
   const liveVerifiedTarget = useLiveVerified(targetUser?.uid);
   const [posts, setPosts] = useState<BanaPost[]>([]);
-  const [reels, setReels] = useState<BanaReel[]>([]);
+  const [storedReels, setReels] = useState<BanaReel[]>([]);
+  const reels = useWithViews(storedReels);
   const [savedPosts, setSavedPosts] = useState<BanaPost[]>([]);
   const [tab, setTab] = useState<ProfileTab>('posts');
   const [postLayout, setPostLayout] = useState<'list' | 'grid'>('list');
@@ -185,6 +189,10 @@ export function ProfilePage() {
 
   // Edit Profile Modal
   const [editOpen, setEditOpen] = useState(false);
+  const [step, setStep] = useState(1);
+  const [socials, setSocials] = useState<Record<string, string>>({});
+  const [customLinks, setCustomLinks] = useState<CustomLink[]>([]);
+  const [viewPost, setViewPost] = useState<BanaPost | null>(null);
   const [editName, setEditName] = useState('');
   const [editUsername, setEditUsername] = useState('');
   const [editUsernameOk, setEditUsernameOk] = useState<boolean | null>(true);
@@ -299,7 +307,7 @@ export function ProfilePage() {
         return;
       }
 
-      setPostLayout(userObj.profileLayout === 'grid' ? 'grid' : 'list');
+      setPostLayout(userObj.profileLayout === 'list' ? 'list' : 'grid');
       const isOwnProfile = firebaseUser?.uid === userObj.uid;
 
       // Relationship state + Mutual friends + Record view
@@ -645,7 +653,10 @@ export function ProfilePage() {
     setEditWebsite(targetUser.website || '');
     setEditWorkplace(targetUser.workplace || '');
     setEditCategory(targetUser.creatorCategory || '');
-    setEditLayout(targetUser.profileLayout === 'grid' ? 'grid' : 'list');
+    setEditLayout(targetUser.profileLayout === 'list' ? 'list' : 'grid');
+    setStep(1);
+    setSocials(targetUser.socials || {});
+    setCustomLinks(targetUser.customLinks || []);
     setEditAccent(targetUser.profileAccent || 'blue');
     setEditHighlights((targetUser.highlights || []).join(', '));
     setAvatarFile(null);
@@ -724,6 +735,15 @@ export function ProfilePage() {
   const saveEditProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!firebaseUser || !isMe) return;
+    if (step === 2 && (!editName.trim() || editUsername.length < 3)) {
+      setError('Enter a display name and a username of at least 3 characters.');
+      return;
+    }
+    if (step < 4) {
+      setError(null);
+      setStep(step + 1);
+      return;
+    }
     const nextUname = sanitizeUsername(editUsername, firebaseUser.uid);
     if (nextUname !== targetUser.username) {
       const available = await checkUsernameAvailable(nextUname, firebaseUser.uid);
@@ -775,6 +795,8 @@ export function ProfilePage() {
         ...(editWorkplace.trim() !== (targetUser.workplace || '') ? { workplace: editWorkplace.trim().slice(0, 80) } : {}),
         creatorCategory: editCategory.trim().slice(0, 50),
         profileLayout: editLayout,
+        socials,
+        customLinks: customLinks.filter((c) => c.url.trim()),
         profileAccent: editAccent,
         highlights: highlightsArr,
         avatarUrl,
@@ -886,6 +908,7 @@ export function ProfilePage() {
     if (!deleteReelTarget) return;
     setDeletingReel(true);
     try {
+      await purgeMedia('reels', deleteReelTarget.id);
       await deleteDoc(doc(db, 'reels', deleteReelTarget.id));
       toast.info('Video deleted.');
       setReels((prev) => prev.filter((item) => item.id !== deleteReelTarget.id));
@@ -928,11 +951,11 @@ export function ProfilePage() {
           <>
             {/* Profile Header Card */}
             <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm overflow-hidden">
-              <div className="h-40 sm:h-52 bg-neutral-100 dark:bg-neutral-950 relative">
+              <div className={`${targetUser.coverUrl ? 'h-28 sm:h-36' : 'h-14'} relative`}>
                 {targetUser.coverUrl ? (
                   <ResilientImage src={targetUser.coverUrl} alt="Cover" className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-[#06215f] via-[#0a3fae] to-[#0866FF]" />
+                  null
                 )}
                 {isMe && (
                   <button
@@ -984,10 +1007,10 @@ export function ProfilePage() {
               </div>
 
               {/* White sheet curving over the cover; picture centred on the join */}
-              <div className="relative -mt-7 rounded-t-[28px] bg-white dark:bg-neutral-900 px-4 sm:px-6 pb-6 flex flex-col items-center text-center gap-3">
+              <div className="relative px-4 sm:px-6 pb-5 pt-3 flex flex-col items-start text-left gap-3">
                 <div className="contents">
-                  <div className="order-1 relative -mt-14 z-10">
-                    <div className="h-28 w-28 ring-4 ring-white dark:ring-neutral-900 rounded-full shadow-lg overflow-hidden">
+                  <div className="order-1 relative">
+                    <div className={`h-24 w-24 p-0.5 ring-2 rounded-full overflow-hidden ${({ blue: 'ring-blue-600', slate: 'ring-slate-600', emerald: 'ring-emerald-600', amber: 'ring-amber-500', rose: 'ring-rose-600' })[targetUser.profileAccent || 'blue']}`}>
                       <Avatar src={targetUser.avatarUrl} name={targetUser.displayName} size="xl" className="h-full! w-full!" />
                     </div>
                     {isMe && (
@@ -1002,36 +1025,27 @@ export function ProfilePage() {
                     )}
                   </div>
 
-                  <div className="order-5 w-full flex flex-wrap items-center justify-center gap-2">
+                  <div className="order-5 w-full flex flex-wrap items-center gap-2">
                     {isMe ? (
                       <>
-                        <div className="w-full max-w-md grid grid-cols-2 gap-2">
+                        <div className="w-full flex gap-2">
+                          <button type="button" onClick={openEditModal} className="inline-flex items-center justify-center h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm font-semibold flex-1">Edit Profile</button>
                           <button
                             type="button"
-                            onClick={openEditModal}
-                            className="inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-sm font-semibold transition-colors"
+                            className="inline-flex items-center justify-center h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm font-semibold flex-1"
+                            onClick={() => {
+                              const url = `${window.location.origin}/profile/${targetUser.username}`;
+                              if (navigator.share) navigator.share({ url }).catch(() => {});
+                              else navigator.clipboard?.writeText(url).then(() => toast.success('Profile link copied.'));
+                            }}
                           >
-                            <Edit3 className="w-4 h-4" /> Edit Profile
+                            Share
                           </button>
-                          <Link
-                            to="/creator-studio"
-                            className="inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#E9F1FF] dark:bg-neutral-800 text-brand dark:text-white text-sm font-semibold hover:bg-[#dbe8ff] dark:hover:bg-neutral-700 transition-colors"
-                          >
-                            <BarChart3 className="w-4 h-4" /> Creator Studio
-                          </Link>
-                          <Link
-                            to="/verification"
-                            className="inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 text-sm font-semibold hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
-                          >
-                            <ShieldCheck className="w-4 h-4 text-brand" />
-                            {(liveVerifiedTarget ?? targetUser.isVerified) ? 'Verified' : 'Get Verified'}
-                          </Link>
-                          <Link
-                            to="/analytics/videos"
-                            className="inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 text-sm font-semibold hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
-                          >
-                            <LineChart className="w-4 h-4 text-brand" /> Video analytics
-                          </Link>
+                          <Link to="/creator-studio" aria-label="Creator Studio" className="inline-flex items-center justify-center h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm font-semibold w-10"><BarChart3 className="w-4 h-4" /></Link>
+                        </div>
+                        <div className="w-full flex gap-4 text-xs font-semibold text-neutral-500">
+                          <Link to="/verification">{(liveVerifiedTarget ?? targetUser.isVerified) ? 'Verified' : 'Get Verified'}</Link>
+                          <Link to="/analytics/videos">Video analytics</Link>
                         </div>
                         {totalPendingRequestsCount > 0 && (
                           <button
@@ -1244,20 +1258,8 @@ export function ProfilePage() {
                     )}
                   </div>
 
-                  {targetUser.bio && (
-                    <div className="order-8 w-full max-w-xl rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 px-4 py-3 text-left">
-                      <p className="text-sm font-semibold flex items-center gap-2">
-                        <span className="h-6 w-6 rounded-full bg-brand/10 text-brand flex items-center justify-center">
-                          <Sparkles className="w-3.5 h-3.5" />
-                        </span>
-                        About {isMe ? 'Me' : targetUser.displayName.split(' ')[0]}
-                      </p>
-                      <p className="mt-1.5 text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-wrap break-words">
-                        {targetUser.bio}
-                      </p>
-                    </div>
-                  )}
-
+                  {targetUser.bio && <p className="order-3 w-full max-w-xl text-sm leading-relaxed whitespace-pre-wrap break-words">{targetUser.bio}</p>}
+                  {showWebsitePublic && <div className="order-3 w-full"><ProfileLinks links={getLinks(targetUser)} /></div>}
                   {sitePlatformSettings.enableStoryHighlights === true && (
                     <div className="order-4 w-full max-w-xl">
                       <ProfileHighlights ownerId={targetUser.uid} viewerUid={firebaseUser?.uid ?? null} isOwner={isMe} />
@@ -1289,16 +1291,6 @@ export function ProfilePage() {
                         <MapPin className="w-4 h-4 text-neutral-500 shrink-0" /> Lives in{' '}
                         <strong className="font-semibold">{targetUser.location}</strong>
                       </p>
-                    )}
-                    {showWebsitePublic && targetUser.website && (
-                      <a
-                        href={targetUser.website.startsWith('http') ? targetUser.website : `https://${targetUser.website}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex w-full items-center gap-2.5 text-brand dark:text-blue-400 hover:underline"
-                      >
-                        <LinkIcon className="w-4 h-4 shrink-0" /> <span className="truncate">{targetUser.website}</span>
-                      </a>
                     )}
                     {targetUser.createdAt && (
                       <p className="inline-flex w-full items-center gap-2.5">
@@ -1351,10 +1343,11 @@ export function ProfilePage() {
                   <div className="inline-flex gap-1 p-1 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm overflow-x-auto no-scrollbar max-w-full">
                     {(
                       [
-                        { id: 'posts', label: 'Posts' },
+                        { id: 'posts', label: 'Grid' },
                         { id: 'reels', label: 'Reels' },
-                        { id: 'photos', label: 'Photos' },
+                        
                         { id: 'videos', label: 'Videos' },
+                        { id: 'links', label: 'Links' },
                         { id: 'about', label: 'About' },
                         { id: 'friends', label: `Friends (${friendsList.length})` },
                         ...(isMe
@@ -1378,10 +1371,10 @@ export function ProfilePage() {
                         <span className="inline-flex items-center gap-1.5">
                           {(() => {
                             const TabIcon =
-                              ({ posts: FileText, reels: Film, photos: ImageIcon, videos: VideoIcon, about: Info, friends: Users, saved: Bookmark, analytics: BarChart3 } as Record<string, React.ComponentType<{ className?: string }>>)[t.id] || FileText;
+                              ({ links: LinkIcon, posts: LayoutGrid, reels: Film, photos: ImageIcon, videos: VideoIcon, about: Info, friends: Users, saved: Bookmark, analytics: BarChart3 } as Record<string, React.ComponentType<{ className?: string }>>)[t.id] || FileText;
                             return <TabIcon className="w-4 h-4" />;
                           })()}
-                          {t.label}
+                          <span className={tab === t.id ? '' : 'sr-only sm:not-sr-only'}>{t.label}</span>
                         </span>
                       </button>
                     ))}
@@ -1414,53 +1407,37 @@ export function ProfilePage() {
                 </div>
 
                 {/* Tab Content */}
-                {tab === 'posts' && (
-                  orderedPosts.length === 0 ? (
-                    <p className="text-xs text-neutral-500 py-8 text-center">No posts published yet.</p>
-                  ) : postLayout === 'grid' ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {orderedPosts.map((p) => (
-                        <PostCard
-                          key={p.id}
-                          post={p}
-                          isPinned={targetUser.pinnedPostId === p.id}
-                          onTogglePin={isMe ? handleTogglePin : undefined}
-                          onDeleted={(id) => setPosts((prev) => prev.filter((item) => item.id !== id))}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {orderedPosts.map((p) => (
-                        <PostCard
-                          key={p.id}
-                          post={p}
-                          isPinned={targetUser.pinnedPostId === p.id}
-                          onTogglePin={isMe ? handleTogglePin : undefined}
-                          onDeleted={(id) => setPosts((prev) => prev.filter((item) => item.id !== id))}
-                        />
-                      ))}
-                    </div>
-                  )
-                )}
+                {tab === 'links' && <ProfileLinks cards links={showWebsitePublic ? getLinks(targetUser) : []} />}
 
-                {tab === 'videos' && (
-                  videoPosts.length === 0 ? (
-                    <p className="text-xs text-neutral-500 py-8 text-center">No video posts published yet.</p>
-                  ) : postLayout === 'grid' ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {videoPosts.map((p) => (
-                        <PostCard key={p.id} post={p} onDeleted={(id) => setPosts((prev) => prev.filter((x) => x.id !== id))} />
+                {(tab === 'posts' || tab === 'videos') && (() => {
+                  const items = tab === 'posts' ? orderedPosts : videoPosts;
+                  if (!items.length) return <p className="py-10 text-center text-sm text-neutral-500">Nothing posted yet.</p>;
+                  if (postLayout === 'list')
+                    return (
+                      <div className="space-y-4">
+                        {items.map((p) => (
+                          <PostCard key={p.id} post={p} isPinned={targetUser.pinnedPostId === p.id} onTogglePin={isMe ? handleTogglePin : undefined}
+                            onDeleted={(id) => setPosts((prev) => prev.filter((x) => x.id !== id))} />
+                        ))}
+                      </div>
+                    );
+                  return (
+                    <div className={tab === 'posts' ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-1 sm:grid-cols-2 gap-3'}>
+                      {items.map((p) => (
+                        <button key={p.id} type="button" onClick={() => setViewPost(p)} aria-label="Open post"
+                          className={`relative overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-800 ${tab === 'posts' ? 'aspect-square' : 'aspect-video'}`}>
+                          {p.type === 'video' && p.mediaUrls?.[0] ? (
+                            <video src={`${p.mediaUrls[0]}#t=0.1`} preload="metadata" muted playsInline className="w-full h-full object-cover" />
+                          ) : p.mediaUrls?.[0] ? (
+                            <img loading="lazy" src={p.mediaUrls[0]} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="block p-2 text-xs line-clamp-5">{(p as any).content || (p as any).text}</span>
+                          )}
+                        </button>
                       ))}
                     </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {videoPosts.map((p) => (
-                        <PostCard key={p.id} post={p} onDeleted={(id) => setPosts((prev) => prev.filter((x) => x.id !== id))} />
-                      ))}
-                    </div>
-                  )
-                )}
+                  );
+                })()}
 
                 {tab === 'reels' && (
                   <div className="space-y-4">
@@ -2150,6 +2127,16 @@ export function ProfilePage() {
         </div>
       )}
 
+      {viewPost && (
+        <div className="fixed inset-0 z-50 bg-black/80 overflow-y-auto p-3" onClick={() => setViewPost(null)}>
+          <div className="mx-auto max-w-xl space-y-2" onClick={(e) => e.stopPropagation()}>
+            <button type="button" aria-label="Close" className="ml-auto block p-2 text-white" onClick={() => setViewPost(null)}><X className="w-5 h-5" /></button>
+            <PostCard post={viewPost} isPinned={targetUser.pinnedPostId === viewPost.id} onTogglePin={isMe ? handleTogglePin : undefined}
+              onDeleted={(id) => { setPosts((prev) => prev.filter((x) => x.id !== id)); setViewPost(null); }} />
+          </div>
+        </div>
+      )}
+
       {/* Photo Preview Lightbox */}
       {photoPreviewUrl && (
         <div
@@ -2222,13 +2209,15 @@ export function ProfilePage() {
             className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-5 space-y-3.5 max-h-[94dvh] sm:max-h-[90vh] overflow-y-auto overscroll-contain"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display font-bold text-lg">Edit Profile</h2>
+              <h2 className="font-display font-bold text-lg">{['Photos', 'Identity', 'Links', 'Appearance'][step - 1]} <span className="text-xs font-normal text-neutral-500">{step} of 4</span></h2>
               <button type="button" onClick={() => setEditOpen(false)}>
                 <X className="w-5 h-5" />
               </button>
             </div>
             {error && <p className="text-xs text-red-600">{error}</p>}
 
+            <div className="h-1 rounded-full bg-neutral-200 dark:bg-neutral-800"><div className="h-full rounded-full bg-brand-solid transition-all" style={{ width: `${step * 25}%` }} /></div>
+            {(step === 1 || step === 4) && (<>
             {/* Live Avatar & Cover Preview: same proportions as the saved profile header (cover on top, avatar overlapping its lower edge, never clipped) */}
             <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
               <div className="relative aspect-[2/1] sm:aspect-[7/2] w-full overflow-hidden rounded-t-xl bg-neutral-100 dark:bg-neutral-900">
@@ -2262,6 +2251,7 @@ export function ProfilePage() {
               </div>
             </div>
 
+            </>)}
             {uploadProgress !== null && (
               <div>
                 <div className="h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
@@ -2271,6 +2261,7 @@ export function ProfilePage() {
               </div>
             )}
 
+            {step === 2 && (<div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <span className="text-[11px] text-neutral-500">Display Name</span>
@@ -2308,6 +2299,18 @@ export function ProfilePage() {
               className="w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 p-3 text-sm"
             />
 
+<div>
+                <label className="block text-[11px] text-neutral-500 mb-1">Creator / Role Category</label>
+                <input
+                  type="text"
+                  value={editCategory}
+                  onChange={(e) => setEditCategory(e.target.value)}
+                  placeholder="e.g. Software Engineer, Filmmaker"
+                  className="w-full h-9 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-3"
+                />
+              </div>
+                          </div>)}
+            {step === 3 && (<div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 type="text"
@@ -2318,6 +2321,7 @@ export function ProfilePage() {
               />
               <input
                 type="text"
+                maxLength={140}
                 value={editWebsite}
                 onChange={(e) => setEditWebsite(e.target.value)}
                 placeholder="Website URL"
@@ -2333,41 +2337,9 @@ export function ProfilePage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label className="block text-[11px] text-neutral-500 mb-1">Creator / Role Category</label>
-                <input
-                  type="text"
-                  value={editCategory}
-                  onChange={(e) => setEditCategory(e.target.value)}
-                  placeholder="e.g. Software Engineer, Filmmaker"
-                  className="w-full h-9 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-3"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] text-neutral-500 mb-1">Default Feed Layout</label>
-                <select
-                  value={editLayout}
-                  onChange={(e) => setEditLayout(e.target.value as 'list' | 'grid')}
-                  className="w-full h-9 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-3"
-                >
-                  <option value="list">Classic List</option>
-                  <option value="grid">Two-Column Grid</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] text-neutral-500 mb-1">Profile Highlights (comma-separated)</label>
-              <input
-                type="text"
-                value={editHighlights}
-                onChange={(e) => setEditHighlights(e.target.value)}
-                placeholder="e.g. Photographer, Dhaka Community Lead, Open Source"
-                className="w-full h-9 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-3 text-xs"
-              />
-            </div>
-
+<LinksEditor socials={socials} setSocials={setSocials} custom={customLinks} setCustom={setCustomLinks} />
+            </div>)}
+            {step === 4 && (<div className="space-y-3">
             <div>
               <label className="block text-[11px] text-neutral-500 mb-1.5">Header Accent Theme</label>
               <div className="flex items-center gap-2">
@@ -2388,13 +2360,35 @@ export function ProfilePage() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full h-10 rounded-xl bg-brand-solid hover:bg-brand-solid-hover text-white text-xs font-semibold transition-colors"
-            >
-              {saving ? 'Saving...' : 'Save Changes'}
-            </button>
+<div>
+                <label className="block text-[11px] text-neutral-500 mb-1">Default Feed Layout</label>
+                <select
+                  value={editLayout}
+                  onChange={(e) => setEditLayout(e.target.value as 'list' | 'grid')}
+                  className="w-full h-9 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-3"
+                >
+                  <option value="list">List</option>
+                  <option value="grid">3-column grid</option>
+                </select>
+              </div>
+                        <div>
+              <label className="block text-[11px] text-neutral-500 mb-1">Profile Highlights (comma-separated)</label>
+              <input
+                type="text"
+                value={editHighlights}
+                onChange={(e) => setEditHighlights(e.target.value)}
+                placeholder="e.g. Photographer, Dhaka Community Lead, Open Source"
+                className="w-full h-9 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-3 text-xs"
+              />
+            </div>
+
+            </div>)}
+            <div className="flex gap-2">
+              {step > 1 && <button type="button" onClick={() => setStep(step - 1)} className="h-10 px-5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-semibold">Back</button>}
+              <button type="submit" disabled={saving} className="flex-1 h-10 rounded-xl bg-brand-solid text-white text-xs font-semibold">
+                {step < 4 ? 'Next' : saving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
           </form>
         </div>
       )}

@@ -11,13 +11,15 @@
  * authorized administrator's approval (enforced by firestore.rules, not just by the UI).
  */
 
-export const PAYMENT_METHOD_IDS = ['bkash', 'nagad', 'rocket'] as const;
+export const PAYMENT_METHOD_IDS = ['bkash', 'nagad', 'rocket', 'upay', 'bank'] as const;
 export type PaymentMethodId = (typeof PAYMENT_METHOD_IDS)[number];
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethodId, string> = {
   bkash: 'bKash',
   nagad: 'Nagad',
   rocket: 'Rocket',
+  upay: 'Upay',
+  bank: 'Bank',
 };
 
 export type PaidVerificationStatus =
