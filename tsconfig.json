@@ -35,6 +35,7 @@
     "tests/ui-dom-admin",
     "vitest.admin.config.mts",
     "vitest.config.mts",
-    "workers"
+    "workers",
+    "proposed_server"
   ]
 }

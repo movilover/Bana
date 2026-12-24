@@ -122,7 +122,7 @@ export function ProgressBar({ pct, label }: { pct: number; label: string }) {
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
         <span>{label}</span>
-        <span className="font-mono tabular-nums">{pct}%</span>
+        <span className="font-mono tabular-nums">{pct === 99 ? 'Finishing…' : `${pct}%`}</span>
       </div>
       <div className="h-2 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
         <div className="h-full bg-brand-solid transition-all" style={{ width: `${pct}%` }} />

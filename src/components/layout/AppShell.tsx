@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { Download } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import {
@@ -119,6 +121,15 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
   ];
 
   const isReelsRoute = location.pathname === '/reels';
+  // On Home only, Messenger leaves the header after scrolling and floats bottom-right.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 80);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [location.pathname]);
+  const floatMessenger = location.pathname === '/' && scrolled;
 
   return (
     <div className="min-h-dvh bg-white dark:bg-neutral-950 text-neutral-950 dark:text-neutral-50 flex flex-col lg:flex-row">
@@ -314,26 +325,38 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                 <Search className="w-[18px] h-[18px]" />
               </button>
 
-              {platformSettings.enableMessaging !== false && (
-                <Link
-                  to="/messages"
-                  onClick={(e) => {
-                    if (!firebaseUser) {
-                      e.preventDefault();
-                      openAuthModal('Sign in to open BANA Messenger.');
-                    }
-                  }}
-                  aria-label="Messenger"
-                  className="relative h-9 w-9 rounded-full bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center hover:bg-neutral-200/80 dark:hover:bg-neutral-800 transition-colors"
-                >
-                  <MessageSquare className="w-[18px] h-[18px]" />
-                  {unreadMessages > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-brand-solid text-white ring-2 ring-white dark:ring-neutral-950 text-[10px] font-bold leading-none flex items-center justify-center tabular-nums">
-                      {unreadMessages > 99 ? '99+' : unreadMessages}
-                    </span>
-                  )}
-                </Link>
-              )}
+              <Link to="/app" aria-label="Download the app" title="Download the app"
+                className="h-9 w-9 rounded-full bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center">
+                <Download className="w-[18px] h-[18px]" />
+              </Link>
+
+              {platformSettings.enableMessaging !== false && [false, true].map((floating) => {
+                const shown = floating === floatMessenger;
+                const link = (
+                  <Link key={String(floating)} to="/messages" aria-label="Messenger" aria-hidden={!shown} tabIndex={shown ? 0 : -1}
+                    onClick={(e) => {
+                      if (!firebaseUser) {
+                        e.preventDefault();
+                        openAuthModal('Sign in to open BANA Messenger.');
+                      }
+                    }}
+                    className={`rounded-full flex items-center justify-center transition-all duration-300 ${
+                      floating
+                        ? 'fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 h-14 w-14 bg-brand-solid text-white shadow-xl'
+                        : 'relative h-9 bg-neutral-100 dark:bg-neutral-900'
+                    } ${shown ? `opacity-100 scale-100 ${floating ? '' : 'w-9'}` : `opacity-0 scale-50 pointer-events-none ${floating ? 'translate-y-4' : 'w-0 -ml-1.5'}`}`}>
+                    <svg viewBox="0 0 24 24" className={floating ? 'w-7 h-7' : 'w-5 h-5'} aria-hidden="true">
+                      <path fill="currentColor" d="M12 2C6.4 2 2 6.1 2 11.6c0 2.9 1.2 5.4 3.2 7.1V22l3-1.7c1.2.4 2.4.6 3.8.6 5.6 0 10-4.100 10-9.300S17.600 2 12 2Zm1 12.4-2.6-2.700-4.900 2.700 5.4-5.700 2.600 2.7 4.900-2.700Z" fillRule="evenodd" />
+                    </svg>
+                    {shown && unreadMessages > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white ring-2 ring-white dark:ring-neutral-950 text-[10px] font-bold flex items-center justify-center tabular-nums">
+                        {unreadMessages > 99 ? '99+' : unreadMessages}
+                      </span>
+                    )}
+                  </Link>
+                );
+                return floating ? <React.Fragment key="float">{createPortal(link, document.body)}</React.Fragment> : link;
+              })}
 
               <div className="relative">
                 <button

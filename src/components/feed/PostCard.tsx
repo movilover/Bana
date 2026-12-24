@@ -1351,6 +1351,7 @@ export function PostCard({
 
             {firebaseUser && showVoiceRecorder && (
               <VoiceRecorder
+ autoStart
                 uid={firebaseUser.uid}
                 storagePrefix="voice"
                 submitLabel="Send Voice Comment"

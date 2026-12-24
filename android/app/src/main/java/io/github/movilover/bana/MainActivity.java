@@ -1,0 +1,136 @@
+package io.github.movilover.bana;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.webkit.*;
+import android.widget.*;
+
+public class MainActivity extends Activity {
+    private static final String HOME = "https://movilover.github.io/Bana/";
+    private WebView web;
+    private LinearLayout cover;
+    private ProgressBar spinner;
+    private TextView message;
+    private Button retry;
+    private ValueCallback<Uri[]> fileCallback;
+    private PermissionRequest pending;
+    private boolean failed;
+    private long lastBack;
+    private final Runnable timeout = () -> showError("Taking too long. Check your connection.");
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        FrameLayout root = new FrameLayout(this);
+        web = new WebView(this);
+        cover = new LinearLayout(this);
+        cover.setOrientation(LinearLayout.VERTICAL);
+        cover.setGravity(Gravity.CENTER);
+        cover.setBackgroundColor(Color.WHITE);
+        spinner = new ProgressBar(this);
+        message = new TextView(this);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(48, 32, 48, 32);
+        retry = new Button(this);
+        retry.setText("Retry");
+        retry.setOnClickListener(v -> load(web.getUrl()));
+        cover.addView(spinner, -2, -2);
+        cover.addView(message, -2, -2);
+        cover.addView(retry, -2, -2);
+        root.addView(web, -1, -1);
+        root.addView(cover, -1, -1);
+        setContentView(root);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                if (ours(r.getUrl())) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception ignored) { }
+                return true;
+            }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (r.isForMainFrame()) showError("You appear to be offline.");
+            }
+            @Override public void onPageFinished(WebView v, String url) {
+                v.removeCallbacks(timeout);
+                if (!failed) cover.setVisibility(View.GONE);
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = cb;
+                try { startActivityForResult(p.createIntent(), 1); } catch (Exception e) { fileCallback = null; return false; }
+                return true;
+            }
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                if (!ours(request.getOrigin())) { request.deny(); return; }
+                pending = request;
+                requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA }, 2);
+            }
+        });
+        load(HOME);
+    }
+
+    private boolean ours(Uri u) { return "https".equals(u.getScheme()) && "movilover.github.io".equals(u.getHost()); }
+
+    private void load(String url) {
+        failed = false;
+        cover.setVisibility(View.VISIBLE);
+        spinner.setVisibility(View.VISIBLE);
+        message.setText("BANA");
+        retry.setVisibility(View.GONE);
+        web.removeCallbacks(timeout);
+        web.postDelayed(timeout, 20000);
+        web.loadUrl(url == null || !url.startsWith(HOME) ? HOME : url);
+    }
+
+    private void showError(String text) {
+        failed = true;
+        web.removeCallbacks(timeout);
+        cover.setVisibility(View.VISIBLE);
+        spinner.setVisibility(View.GONE);
+        message.setText(text);
+        retry.setVisibility(View.VISIBLE);
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code == 1 && fileCallback != null) {
+            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            fileCallback = null;
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code != 2 || pending == null) return;
+        java.util.List<String> ok = new java.util.ArrayList<>();
+        for (String r : pending.getResources()) {
+            String needed = r.equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE) ? Manifest.permission.RECORD_AUDIO
+                : r.equals(PermissionRequest.RESOURCE_VIDEO_CAPTURE) ? Manifest.permission.CAMERA : null;
+            if (needed != null && checkSelfPermission(needed) == PackageManager.PERMISSION_GRANTED) ok.add(r);
+        }
+        if (ok.isEmpty()) pending.deny(); else pending.grant(ok.toArray(new String[0]));
+        pending = null;
+    }
+
+    // Back: close an open dialog, then go back in history, then press twice to exit.
+    @Override public void onBackPressed() {
+        String js = "(function(){if(!document.querySelector('[role=dialog],[aria-modal=true]'))return false;"
+            + "var e=new KeyboardEvent('keydown',{key:'Escape',bubbles:true});(document.activeElement||document.body).dispatchEvent(e);return true})()";
+        web.evaluateJavascript(js, closed -> {
+            if ("true".equals(closed) && System.currentTimeMillis() - lastBack > 1000) { lastBack = System.currentTimeMillis(); return; }
+            if (web.canGoBack()) web.goBack();
+            else if (System.currentTimeMillis() - lastBack < 2000) finish();
+            else { lastBack = System.currentTimeMillis(); Toast.makeText(this, "Press back again to exit", Toast.LENGTH_SHORT).show(); }
+        });
+    }
+}

@@ -128,7 +128,7 @@ export function UploadStatusDock() {
                 <span className="inline-flex items-center gap-1.5">
                   <Loader2 className="w-3 h-3 animate-spin" /> Keep BANA open until this finishes
                 </span>
-                <span className="font-mono tabular-nums font-semibold text-neutral-950 dark:text-white">{t.pct}%</span>
+                <span className="font-mono tabular-nums font-semibold text-neutral-950 dark:text-white">{t.pct === 99 ? 'Finishing…' : `${t.pct}%`}</span>
               </div>
               {t.cancel && (
                 <button type="button" onClick={t.cancel} className="text-[11px] font-semibold underline text-neutral-600 dark:text-neutral-400">

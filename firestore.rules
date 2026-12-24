@@ -2129,6 +2129,7 @@ service cloud.firestore {
         && incoming().transactionId is string && incoming().transactionId.matches('^[A-Z0-9]{6,40}$')
         && incoming().transactionKey == incoming().method + '__' + incoming().transactionId
         && incoming().senderNumber is string && incoming().senderNumber.matches('^[+]?[0-9]{10,17}$')
+        && (incoming().method == 'bank' || incoming().senderNumber.matches('^[+]?[0-9]{10,15}$'))
         && incoming().reference is string && incoming().reference.size() <= 300
         && isValidString(incoming().username, 0, 40) && isValidString(incoming().displayName, 0, 80)
         && incoming().history is list && incoming().history.size() == 1

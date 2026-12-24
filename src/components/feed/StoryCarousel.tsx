@@ -557,7 +557,7 @@ export function StoryCarousel({
             </span>
             <span className={`text-[11px] font-medium leading-tight text-center ${dark ? 'text-neutral-300' : 'text-neutral-700'}`}>
               {storyTask?.status === 'uploading' || storyTask?.status === 'processing'
-                ? `Uploading ${storyTask.pct}%`
+                ? storyTask.pct === 99 ? 'Finishing…' : `Uploading ${storyTask.pct}%`
                 : storyTask?.status === 'success'
                 ? 'Posted!'
                 : storyTask?.status === 'failed'
@@ -664,7 +664,7 @@ export function StoryCarousel({
             </div>
             <span className="text-[12px] font-semibold text-neutral-900 dark:text-neutral-100 max-w-[100px] truncate">
               {storyTask?.status === 'uploading' || storyTask?.status === 'processing'
-                ? `Uploading ${storyTask.pct}%`
+                ? storyTask.pct === 99 ? 'Finishing…' : `Uploading ${storyTask.pct}%`
                 : storyTask?.status === 'success'
                 ? 'Posted!'
                 : storyTask?.status === 'failed'

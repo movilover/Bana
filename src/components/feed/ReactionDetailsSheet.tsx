@@ -1,3 +1,4 @@
+import { ReactionIcon } from '@/src/components/feed/ReactionIcons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, X } from 'lucide-react';
@@ -158,7 +159,7 @@ export function ReactionDetailsSheet({
               className={`shrink-0 px-2.5 pb-2 pt-1 flex flex-col items-center gap-0.5 border-b-2 ${active === r.type ? 'border-brand' : 'border-transparent'}`}
             >
               <span className="text-[10px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300 leading-none">{formatCompactNumber(tabCount(r.type))}</span>
-              <span className="text-[22px] leading-none">{r.emoji}</span>
+              <span className="text-[22px] leading-none"><ReactionIcon type={r.type} size={22} /></span>
             </button>
           ))}
         </div>
@@ -194,7 +195,7 @@ export function ReactionDetailsSheet({
                   <span className="relative shrink-0">
                     <Avatar src={person?.avatar} name={person?.name || '…'} size="md" />
                     <span className="absolute -bottom-1 -right-1 h-[20px] w-[20px] rounded-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-[12px] leading-none" title={meta.label}>
-                      {meta.emoji}
+                      <ReactionIcon type={meta.type} size={18} />
                     </span>
                   </span>
                   <span className="min-w-0 flex-1">

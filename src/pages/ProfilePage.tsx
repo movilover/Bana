@@ -1213,6 +1213,15 @@ export function ProfilePage() {
                   <div className="order-2 flex flex-wrap items-center justify-center gap-2">
                     <h1 className="font-display font-extrabold text-2xl">{targetUser.displayName}</h1>
                     <LiveVerifiedBadge uid={targetUser.uid} size={17} />
+                    {!(liveVerifiedTarget ?? targetUser.isVerified) && (
+                      <span role="img" aria-label="Not verified" title="Not verified" className="h-4 w-4 rounded-full border-2 border-dashed border-neutral-300 dark:border-neutral-600" />
+                    )}
+                    {isMe && (
+                      <Link to="/verification" aria-label="Verification plans" title="Verification plans"
+                        className="h-8 w-8 rounded-full border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-brand shadow-sm active:scale-95">
+                        <ShieldCheck className="w-4 h-4" />
+                      </Link>
+                    )}
                     {targetUser.isPrivateAccount && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-500">
                         · <Lock className="w-3 h-3" /> Private

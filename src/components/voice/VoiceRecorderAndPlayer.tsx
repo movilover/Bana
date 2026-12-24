@@ -3,6 +3,8 @@ import { Mic, Square, Play, Pause, Trash2, Send, X, Flag, Loader2, Check } from 
 import { uploadMediaWithProgress } from '@/src/lib/mediaUtils';
 
 interface VoiceRecorderProps {
+  /** Start recording as soon as the bar opens (the tap that opened it is the user gesture). */
+  autoStart?: boolean;
   uid: string;
   storagePrefix: string;
   /** When given, the recording is handed over at once and the caller uploads it. */
@@ -19,6 +21,7 @@ export function VoiceRecorder({
   onSend,
   onCancel,
   submitLabel = 'Post Voice',
+  autoStart = false,
 }: VoiceRecorderProps) {
   const [status, setStatus] = useState<'idle' | 'recording' | 'preview' | 'uploading'>('idle');
   const [seconds, setSeconds] = useState(0);
@@ -65,6 +68,10 @@ export function VoiceRecorder({
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!aliveRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
 
       const mimeType = MediaRecorder.isTypeSupported('audio/webm')
@@ -217,6 +224,22 @@ export function VoiceRecorder({
     }
   };
 
+  const aliveRef = useRef(true);
+  const sendNowRef = useRef(false);
+  useEffect(() => {
+    aliveRef.current = true;
+    const t = autoStart ? window.setTimeout(startRecording, 0) : 0;
+    return () => {
+      aliveRef.current = false;
+      window.clearTimeout(t);
+    };
+  }, []);
+  useEffect(() => {
+    if (status !== 'preview' || !audioBlob || !sendNowRef.current) return;
+    sendNowRef.current = false;
+    void handleUpload();
+  }, [status, audioBlob]);
+
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   const ringBtn = 'relative h-16 w-16 rounded-full bg-brand-solid text-white flex items-center justify-center shadow-lg shadow-brand/30 hover:bg-brand-solid-hover active:scale-95 transition';
@@ -227,7 +250,19 @@ export function VoiceRecorder({
         <p className="text-xs text-red-600 dark:text-red-400 text-center">{error}</p>
       )}
 
-      {status === 'idle' && (
+      {status === 'idle' && autoStart && (
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={onCancel} aria-label="Close voice recorder" className="h-10 w-10 shrink-0 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center">
+            <X className="w-4 h-4" />
+          </button>
+          <span className="flex-1 text-xs text-neutral-500" role="status">{error ? 'Microphone unavailable. Allow it in your browser settings, then retry.' : 'Starting microphone…'}</span>
+          <button type="button" onClick={startRecording} aria-label="Start recording" className="h-10 w-10 shrink-0 rounded-full bg-brand-solid text-white flex items-center justify-center">
+            <Mic className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {status === 'idle' && !autoStart && (
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
@@ -269,6 +304,9 @@ export function VoiceRecorder({
           </button>
           <button type="button" onClick={stopRecording} aria-label="Finish and review" className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center bg-brand-solid text-white">
             <Check className="w-4 h-4" />
+          </button>
+          <button type="button" onClick={() => { sendNowRef.current = true; stopRecording(); }} aria-label="Send voice message" className="h-10 w-10 shrink-0 rounded-full bg-emerald-600 text-white flex items-center justify-center">
+            <Send className="w-4 h-4" />
           </button>
         </div>
       )}

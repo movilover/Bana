@@ -32,7 +32,9 @@ describe('ReactionPickerButton', () => {
     expect(screen.getByRole('menu')).toBeTruthy();
     expect(screen.getAllByRole('menuitem')).toHaveLength(7);
     expect(screen.getAllByRole('menuitem').map((m) => m.getAttribute('aria-label'))).toEqual(['Like', 'Love', 'Care', 'Haha', 'Wow', 'Sad', 'Angry']);
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: -300, bottom: -200, left: -300, right: -200, width: 100, height: 100 } as DOMRect);
     fireEvent.pointerUp(btn, { pointerType: 'touch' });
+    rect.mockRestore();
     fireEvent.click(btn); // the click that follows a long-press must NOT apply Like
     expect(onSelect).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Wow' }));

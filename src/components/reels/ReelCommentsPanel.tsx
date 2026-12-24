@@ -573,6 +573,7 @@ export function ReelCommentsPanel({ reel, onClose, targetType = 'reel', overlay 
 
           {firebaseUser && profile && showVoiceRec && (
             <VoiceRecorder
+ autoStart
               uid={firebaseUser.uid}
               storagePrefix="voice"
               submitLabel="Post Voice"

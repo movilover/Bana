@@ -1,3 +1,4 @@
+import { ReactionIcon } from '@/src/components/feed/ReactionIcons';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ThumbsUp } from 'lucide-react';
 import type { ReactionType } from '@/src/types/bana';
@@ -188,7 +189,7 @@ export function ReactionPickerButton({
     playReactionSound(reaction);
     onSelect(reaction);
     const meta = getReactionMeta(reaction);
-    setBurst({ key: Date.now(), emoji: meta.emoji });
+    setBurst({ key: Date.now(), emoji: reaction });
     if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
     burstTimerRef.current = window.setTimeout(() => setBurst(null), 850);
     haptic(12);
@@ -245,7 +246,7 @@ export function ReactionPickerButton({
   const activeEmoji = (cls: string) =>
     activeMeta ? (
       <span key={burst?.key ?? 'static'} className={`${cls} ${burst ? 'bana-react-bounce' : ''}`}>
-        {activeMeta.emoji}
+        <ReactionIcon type={activeMeta.type} size={20} />
       </span>
     ) : null;
 
@@ -310,7 +311,7 @@ export function ReactionPickerButton({
                         filter: hovered ? 'drop-shadow(0 6px 6px rgba(0,0,0,0.25))' : 'none',
                       }}
                     >
-                      {r.emoji}
+                      <ReactionIcon type={r.type} size={34} className="bana-reaction" />
                     </span>
                   </span>
                 </button>
@@ -326,7 +327,7 @@ export function ReactionPickerButton({
           aria-hidden="true"
           className="bana-react-burst pointer-events-none absolute left-1/2 top-0 z-20 text-3xl leading-none"
         >
-          {burst.emoji}
+          <ReactionIcon type={burst.emoji as any} size={34} />
         </span>
       )}
 

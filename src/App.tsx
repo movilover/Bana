@@ -18,6 +18,7 @@ import { AuthModal } from '@/src/components/auth/AuthModal';
 import { CallProvider } from '@/src/contexts/CallContext';
 import { GlobalCallOverlay } from '@/src/components/messenger/GlobalCallOverlay';
 
+const AppDownloadPage = lazy(() => import('@/src/pages/AppDownloadPage').then((m) => ({ default: m.AppDownloadPage })));
 const ReelsPage = lazy(() => import('@/src/pages/ReelsPage').then((m) => ({ default: m.ReelsPage })));
 const VideosPage = lazy(() => import('@/src/pages/VideosPage').then((m) => ({ default: m.VideosPage })));
 const CommunitiesPage = lazy(() =>
@@ -260,6 +261,7 @@ export default function App() {
                         </FeatureRoute>
                       }
                     />
+                    <Route path="/app" element={<AppDownloadPage />} />
                     <Route
                       path="/messages"
                       element={

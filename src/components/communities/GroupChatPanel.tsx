@@ -374,6 +374,7 @@ export function GroupChatPanel({
         <div className="p-3 border-t border-neutral-100 dark:border-neutral-800 space-y-2">
           {showVoice && profile && (
             <VoiceRecorder
+ autoStart
               uid={profile.uid}
               storagePrefix={`messages/${convId}`}
               submitLabel="Send Voice"

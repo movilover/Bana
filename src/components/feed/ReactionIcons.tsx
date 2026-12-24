@@ -122,6 +122,9 @@ export function ReactionIcon({ type, size = 40, className }: { type: ReactionTyp
     <svg width={size} height={size} viewBox="0 0 40 40" className={className} role="img" aria-label={type} focusable="false">
       {defs}
       {body}
+      {/* glossy highlight and inner rim */}
+      <ellipse cx="20" cy="8.5" rx="12" ry="6" fill="#fff" opacity=".22" />
+      <circle cx="20" cy="20" r="19.4" fill="none" stroke="#000" strokeOpacity=".12" strokeWidth="1.2" />
       <circle cx="20" cy="20" r="19.6" fill="none" stroke="rgba(0,0,0,0.12)" strokeWidth="0.8" />
       <ellipse cx="14" cy="9" rx="8" ry="4" fill="#fff" opacity="0.18" />
     </svg>

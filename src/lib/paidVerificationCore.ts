@@ -52,7 +52,7 @@ export function validateSubmission(input: SubmissionInput, config: VerificationC
     errors.transactionId = 'Enter the transaction ID exactly as shown in your payment confirmation (letters and numbers, 6–40 characters).';
   }
   const sender = normalizeSenderNumber(input.senderNumber);
-  if (!/^\+?[0-9]{10,17}$/.test(sender)) {
+  if (!(input.method === 'bank' ? /^\+?[0-9]{10,17}$/ : /^\+?[0-9]{10,15}$/).test(sender)) {
     errors.senderNumber = 'Enter the number or account you paid from (10–17 digits).';
   }
   const amount = Number(input.amount);

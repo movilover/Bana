@@ -2237,6 +2237,7 @@ export function MessengerPage() {
 
                 {showVoice && pairBlockStatus === 'allowed' && !profile.messagingRestricted && (
                   <VoiceRecorder
+ autoStart
                     uid={firebaseUser.uid}
                     storagePrefix={`messages/${activeConv.id}`}
                     submitLabel="Send Voice"
