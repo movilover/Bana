@@ -44,6 +44,14 @@ jobs:
           PAGES_PATH: ${{ steps.pages.outputs.base_path }}
           PAGES_URL: ${{ steps.pages.outputs.base_url }}
 
+      - name: Sync app release metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/release.json" 2>/dev/null; then
+            node -e 'const fs=require("fs"),r=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/release.json")),f="public/app-release.json",m=JSON.parse(fs.readFileSync(f)),a=r.assets.find(x=>x.name===m.apkName);if(a)fs.writeFileSync(f,JSON.stringify({...m,version:r.name,apkUrl:a.browser_download_url,publishedAt:r.published_at}))'
+          fi
+
       - name: Install dependencies (user site + admin)
         run: |
           npm ci || npm install --no-audit --no-fund

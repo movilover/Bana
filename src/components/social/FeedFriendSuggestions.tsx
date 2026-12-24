@@ -48,7 +48,7 @@ export function FeedFriendSuggestions(p: Props) {
 
   if (p.loading && p.slotIndex === 0 && p.items.length === 0) {
     return (
-      <div className="rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4" aria-busy="true">
+      <div className="bana-flat rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4" aria-busy="true">
         <div className="h-4 w-40 rounded bg-neutral-100 dark:bg-neutral-800 animate-pulse mb-3" />
         <div className="flex gap-3 overflow-hidden">
           {[1, 2, 3].map((k) => (
@@ -60,7 +60,7 @@ export function FeedFriendSuggestions(p: Props) {
   }
   if (p.error && p.slotIndex === 0) {
     return (
-      <div className="rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-3 flex items-center justify-between gap-3 text-xs text-neutral-600 dark:text-neutral-300">
+      <div className="bana-flat rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-3 flex items-center justify-between gap-3 text-xs text-neutral-600 dark:text-neutral-300">
         <span>Suggestions are unavailable right now.</span>
         <button type="button" onClick={p.onRefresh} className="font-semibold text-brand inline-flex items-center gap-1">
           <RefreshCw className="w-3.5 h-3.5" /> Retry
@@ -71,7 +71,7 @@ export function FeedFriendSuggestions(p: Props) {
   if (p.items.length === 0) return null; // empty → never interrupt the feed with a blank box
 
   return (
-    <section aria-label="People you may know" className="rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4">
+    <section aria-label="People you may know" className="bana-flat rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm p-4">
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-display font-bold text-sm text-neutral-950 dark:text-white">People you may know</h2>
         {p.slotIndex === 0 && (

@@ -747,7 +747,7 @@ export function PostCard({
 
   return (
     <>
-      <article className="rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)] overflow-hidden transition-shadow hover:shadow-md">
+      <article className="bana-flat rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)] overflow-hidden transition-shadow hover:shadow-md">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
           <div className="flex items-center gap-3 min-w-0">

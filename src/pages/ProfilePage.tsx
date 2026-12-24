@@ -924,10 +924,10 @@ export function ProfilePage() {
 
   return (
     <AppShell>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="bana-flat-page max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         {/* Blocked Banner / Gate */}
         {!isMe && (rel.isBlockedByMe || rel.amIBlocked) ? (
-          <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-10 text-center space-y-3">
+          <div className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-10 text-center space-y-3">
             <Ban className="w-10 h-10 mx-auto text-neutral-400" />
             <h1 className="font-display font-bold text-lg">
               {rel.isBlockedByMe ? `You blocked @${targetUser.username}` : 'Profile unavailable'}
@@ -950,7 +950,7 @@ export function ProfilePage() {
         ) : (
           <>
             {/* Profile Header Card */}
-            <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm overflow-hidden">
+            <div className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm overflow-hidden">
               <div className={`${targetUser.coverUrl ? 'h-28 sm:h-36' : 'h-14'} relative`}>
                 {targetUser.coverUrl ? (
                   <ResilientImage src={targetUser.coverUrl} alt="Cover" className="w-full h-full object-cover" />
@@ -1213,12 +1213,9 @@ export function ProfilePage() {
                   <div className="order-2 flex flex-wrap items-center justify-center gap-2">
                     <h1 className="font-display font-extrabold text-2xl">{targetUser.displayName}</h1>
                     <LiveVerifiedBadge uid={targetUser.uid} size={17} />
-                    {!(liveVerifiedTarget ?? targetUser.isVerified) && (
-                      <span role="img" aria-label="Not verified" title="Not verified" className="h-4 w-4 rounded-full border-2 border-dashed border-neutral-300 dark:border-neutral-600" />
-                    )}
                     {isMe && (
                       <Link to="/verification" aria-label="Verification plans" title="Verification plans"
-                        className="h-8 w-8 rounded-full border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-brand shadow-sm active:scale-95">
+                        className="h-8 w-8 -ml-1 rounded-full flex items-center justify-center text-brand active:scale-95">
                         <ShieldCheck className="w-4 h-4" />
                       </Link>
                     )}
@@ -1338,7 +1335,7 @@ export function ProfilePage() {
             </div>
 
             {!canViewPrivateProfile ? (
-              <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-10 text-center space-y-2.5">
+              <div className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-10 text-center space-y-2.5">
                 <Lock className="w-8 h-8 mx-auto text-neutral-400" />
                 <h2 className="font-display font-bold text-base">This account is private</h2>
                 <p className="text-xs text-neutral-500 max-w-md mx-auto">
@@ -1619,7 +1616,7 @@ export function ProfilePage() {
                 )}
 
                 {tab === 'about' && (
-                  <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4 text-xs">
+                  <div className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4 text-xs">
                     <div>
                       <h2 className="font-display font-bold text-sm mb-1">About {targetUser.displayName}</h2>
                       <p className="text-neutral-600 dark:text-neutral-300 leading-relaxed">
@@ -1680,7 +1677,7 @@ export function ProfilePage() {
                 )}
 
                 {tab === 'friends' && (
-                  <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4">
+                  <div className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4">
                     {!canViewFriendsList ? (
                       <div className="py-8 text-center space-y-2">
                         <Lock className="w-6 h-6 mx-auto text-neutral-400" />
@@ -1761,7 +1758,7 @@ export function ProfilePage() {
                 )}
 
                 {tab === 'analytics' && isMe && (
-                  <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4">
+                  <div className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4">
                     <div>
                       <h2 className="font-display font-bold text-base">Personal Profile Analytics</h2>
                       <p className="text-xs text-neutral-500">

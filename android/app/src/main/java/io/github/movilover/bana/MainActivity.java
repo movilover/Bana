@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v, String url) {
                 v.removeCallbacks(timeout);
-                if (!failed) cover.setVisibility(View.GONE);
+                if (!failed) cover.animate().alpha(0f).setDuration(250).withEndAction(() -> { if (!failed) cover.setVisibility(View.GONE); });
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -85,6 +85,8 @@ public class MainActivity extends Activity {
 
     private void load(String url) {
         failed = false;
+        cover.animate().cancel();
+        cover.setAlpha(1f);
         cover.setVisibility(View.VISIBLE);
         spinner.setVisibility(View.VISIBLE);
         message.setText("BANA");
@@ -96,6 +98,8 @@ public class MainActivity extends Activity {
 
     private void showError(String text) {
         failed = true;
+        cover.animate().cancel();
+        cover.setAlpha(1f);
         web.removeCallbacks(timeout);
         cover.setVisibility(View.VISIBLE);
         spinner.setVisibility(View.GONE);
@@ -124,13 +128,16 @@ public class MainActivity extends Activity {
 
     // Back: close an open dialog, then go back in history, then press twice to exit.
     @Override public void onBackPressed() {
-        String js = "(function(){if(!document.querySelector('[role=dialog],[aria-modal=true]'))return false;"
-            + "var e=new KeyboardEvent('keydown',{key:'Escape',bubbles:true});(document.activeElement||document.body).dispatchEvent(e);return true})()";
+        // Dialogs and drawers: send Escape and tap the backdrop of the top full-screen overlay.
+        String js = "(function(){var o=Array.from(document.querySelectorAll('[role=dialog],[aria-modal=true],div.fixed.inset-0'))"
+            + ".filter(function(e){return e.offsetWidth>0&&getComputedStyle(e).pointerEvents!=='none'}).pop();if(!o)return false;"
+            + "(document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));o.click();return true})()";
         web.evaluateJavascript(js, closed -> {
-            if ("true".equals(closed) && System.currentTimeMillis() - lastBack > 1000) { lastBack = System.currentTimeMillis(); return; }
+            // A second press within 3 seconds moves on, so an overlay that will not close cannot trap Back.
+            if ("true".equals(closed) && System.currentTimeMillis() - lastBack > 3000) { lastBack = System.currentTimeMillis(); return; }
             if (web.canGoBack()) web.goBack();
-            else if (System.currentTimeMillis() - lastBack < 2000) finish();
-            else { lastBack = System.currentTimeMillis(); Toast.makeText(this, "Press back again to exit", Toast.LENGTH_SHORT).show(); }
+            else new android.app.AlertDialog.Builder(this).setMessage("Exit BANA?")
+                .setPositiveButton("Exit", (d, w) -> finish()).setNegativeButton("Stay", null).show();
         });
     }
 }

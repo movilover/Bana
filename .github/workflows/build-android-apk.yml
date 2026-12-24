@@ -1,7 +1,12 @@
 name: Build Android APK
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/**']
 permissions:
   contents: write
+  actions: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -32,3 +37,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "android-v$VERSION_CODE" bana.apk --title "BANA Android 1.0.$VERSION_CODE" --latest
+          gh workflow run deploy-pages.yml --ref main

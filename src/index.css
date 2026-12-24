@@ -236,3 +236,12 @@
 button:hover > span .bana-reaction, button:hover > .bana-reaction { transform: scale(1.1); }
 button:active .bana-reaction { transform: scale(1.3); }
 @media (prefers-reduced-motion: reduce) { .bana-reaction { transition: none; } }
+
+/* Phones: full-width flat sections separated by dividers, like a native feed */
+@media (max-width: 767px) {
+  .bana-flat { border-radius: 0 !important; border-inline: 0 !important; box-shadow: none !important; margin-inline: 0; }
+  .bana-flat-page { padding: 0 0 1rem; }
+  .bana-flat-page > * + * { margin-top: 0.5rem; }
+  .bana-home { padding-inline: 0; }
+  .bana-home > div { padding-inline: 0; }
+}
