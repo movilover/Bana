@@ -420,6 +420,18 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    // Extra profile details: one document per field so privacy is enforced here.
+    match /users/{userId}/about/{field} {
+      allow get, list: if isOwner(userId) || resource.data.visibility == 'public';
+      allow create, update: if isOwner(userId)
+        && field in ['hometown', 'birthday', 'relationship', 'family', 'gender', 'languages', 'communities', 'offers']
+        && incoming().keys().hasOnly(['value', 'visibility', 'updatedAt'])
+        && incoming().value is string && incoming().value.size() > 0 && incoming().value.size() <= 500
+        && incoming().visibility in ['public', 'only_me']
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwner(userId);
+    }
+
     match /users/{userId} {
       allow get, list: if true;
       allow create: if isSignedIn() && isValidId(userId) && isOwner(userId) && isValidUserCreate(incoming());

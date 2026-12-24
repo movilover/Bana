@@ -1,3 +1,4 @@
+import { deleteAbout } from '@/src/lib/profileAbout';
 import { collection, deleteDoc, doc, getDocs, limit, query, where, writeBatch } from 'firebase/firestore';
 import { db } from '@/src/firebase';
 import { CLOUD_FUNCTIONS_ENABLED, invokeCloudFunction } from '@/src/lib/firebasePlan';
@@ -39,6 +40,7 @@ export interface AccountDeletionResult {
 }
 
 export async function deleteMyAccountData(uid: string): Promise<AccountDeletionResult> {
+  await deleteAbout(uid);
   if (CLOUD_FUNCTIONS_ENABLED) {
     try {
       const res = await invokeCloudFunction<unknown, { deleted?: number }>('deleteMyAccountData');

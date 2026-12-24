@@ -179,7 +179,7 @@ export async function getFriendSuggestions(opts: {
     const prior = (u: string, w: number) => need.set(u, (need.get(u) || 0) + w);
     mutual.forEach((c, u) => prior(u, c * 3));
     commPeers.forEach((c, u) => prior(u, c * 2));
-    followers.forEach((u) => prior(u, 2));
+    followers.forEach((u) => prior(u as string, 2));
     const ids = Array.from(need.entries()).sort((a, b) => b[1] - a[1]).map(([u]) => u).filter((u) => !profiles.has(u));
     const budget = Math.max(0, config.maxCandidates - profiles.size);
     const fetched = await Promise.all(ids.slice(0, budget).map((u) => safe(getDoc(doc(db, 'users', u)))));

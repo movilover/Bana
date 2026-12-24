@@ -19,6 +19,8 @@ import { CallProvider } from '@/src/contexts/CallContext';
 import { GlobalCallOverlay } from '@/src/components/messenger/GlobalCallOverlay';
 
 const AppDownloadPage = lazy(() => import('@/src/pages/AppDownloadPage').then((m) => ({ default: m.AppDownloadPage })));
+const EditProfilePage = lazy(() => import('@/src/pages/EditProfilePage').then((m) => ({ default: m.EditProfilePage })));
+const MenuPage = lazy(() => import('@/src/pages/MenuPage').then((m) => ({ default: m.MenuPage })));
 const ReelsPage = lazy(() => import('@/src/pages/ReelsPage').then((m) => ({ default: m.ReelsPage })));
 const VideosPage = lazy(() => import('@/src/pages/VideosPage').then((m) => ({ default: m.VideosPage })));
 const CommunitiesPage = lazy(() =>
@@ -336,9 +338,11 @@ export default function App() {
                     />
                     <Route path="/post/:postId" element={<PostDetailPage />} />
                     <Route path="/comments/:targetType/:targetId" element={<CommentsPage />} />
+                    <Route path="/menu" element={<MenuPage />} />
+                    <Route path="/profile/edit" element={<ProtectedRoute><EditProfilePage /></ProtectedRoute>} />
                     <Route path="/profile/:username" element={<ProfilePage />} />
                     <Route
-                      path="/settings"
+                      path="/settings/:section?"
                       element={
                         <ProtectedRoute>
                           <SettingsPage />

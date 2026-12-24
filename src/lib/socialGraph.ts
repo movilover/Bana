@@ -453,7 +453,7 @@ export async function getUserFriendIds(uid: string, max = 200): Promise<string[]
     const missing = (friendSnap?.docs || [])
       .flatMap((d) => (Array.isArray(d.data().participants) ? (d.data().participants as string[]) : []))
       .filter((p) => p !== uid && !linked.has(p));
-    if (linkSnap && missing.length) void backfillFriendLinks(uid, Array.from(new Set(missing)).slice(0, 200));
+    if (linkSnap && missing.length) void backfillFriendLinks(uid, Array.from(new Set<string>(missing)).slice(0, 200));
     return Array.from(ids).slice(0, Math.max(max, ids.size));
   }
 

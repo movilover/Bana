@@ -1,9 +1,10 @@
+import { AboutDetails } from '@/src/components/profile/AboutDetails';
 import { useWithViews } from '@/src/lib/useWithViews';
 import { purgeMedia } from '@/src/lib/purgeMedia';
 import { submitReport } from '@/src/lib/reports';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useFeedHides } from '@/src/lib/feedHides';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Briefcase,
   CalendarDays,
@@ -149,6 +150,10 @@ export function ProfilePage() {
   const reels = useWithViews(storedReels);
   const [savedPosts, setSavedPosts] = useState<BanaPost[]>([]);
   const [tab, setTab] = useState<ProfileTab>('posts');
+  const [searchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('tab') === 'friends') setTab('friends');
+  }, [searchParams]);
   const [postLayout, setPostLayout] = useState<'list' | 'grid'>('list');
   const [loading, setLoading] = useState(true);
 
@@ -1029,7 +1034,7 @@ export function ProfilePage() {
                     {isMe ? (
                       <>
                         <div className="w-full flex gap-2">
-                          <button type="button" onClick={openEditModal} className="inline-flex items-center justify-center h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm font-semibold flex-1">Edit Profile</button>
+                          <Link to="/profile/edit" className="inline-flex items-center justify-center h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm font-semibold flex-1">Edit Profile</Link>
                           <button
                             type="button"
                             className="inline-flex items-center justify-center h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm font-semibold flex-1"
@@ -1346,7 +1351,7 @@ export function ProfilePage() {
               <>
                 {/* Profile Tabs + View Toggle */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="inline-flex gap-1 p-1 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm overflow-x-auto no-scrollbar max-w-full">
+                  <div className="bana-flat flex w-full sm:inline-flex sm:w-auto gap-0.5 p-1 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm">
                     {(
                       [
                         { id: 'posts', label: 'Grid' },
@@ -1368,7 +1373,9 @@ export function ProfilePage() {
                         key={t.id}
                         type="button"
                         onClick={() => setTab(t.id)}
-                        className={`px-4 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap transition-colors ${
+                        aria-label={t.label}
+                        title={t.label}
+                        className={`flex-1 min-w-0 sm:flex-none flex justify-center px-0 sm:px-4 py-2.5 sm:py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap transition-colors ${
                           tab === t.id
                             ? 'bg-[#E9F1FF] dark:bg-brand/25 text-brand dark:text-white'
                             : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800'
@@ -1378,9 +1385,9 @@ export function ProfilePage() {
                           {(() => {
                             const TabIcon =
                               ({ links: LinkIcon, posts: LayoutGrid, reels: Film, photos: ImageIcon, videos: VideoIcon, about: Info, friends: Users, saved: Bookmark, analytics: BarChart3 } as Record<string, React.ComponentType<{ className?: string }>>)[t.id] || FileText;
-                            return <TabIcon className="w-4 h-4" />;
+                            return <TabIcon className="w-[21px] h-[21px] sm:w-4 sm:h-4" />;
                           })()}
-                          <span className={tab === t.id ? '' : 'sr-only sm:not-sr-only'}>{t.label}</span>
+                          <span className="hidden sm:inline">{t.label}</span>
                         </span>
                       </button>
                     ))}
@@ -1615,6 +1622,7 @@ export function ProfilePage() {
                   </div>
                 )}
 
+                {tab === 'about' && <AboutDetails uid={targetUser.uid} owner={isMe} />}
                 {tab === 'about' && (
                   <div className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4 text-xs">
                     <div>

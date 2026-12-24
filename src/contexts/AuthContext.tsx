@@ -1,3 +1,4 @@
+import { isExpired, purgeNotifications } from '@/src/lib/notificationExpiry';
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import {
   User as FirebaseUser,
@@ -267,6 +268,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const checkUsernameAvailable = useCallback(async (rawUsername: string, currentUid?: string): Promise<boolean> => {
     const uname = sanitizeUsername(rawUsername);
     if (uname.length < 3 || !/^[a-z0-9_.]{3,30}$/.test(uname)) return false;
+    if (uname === 'edit') return false; // reserved: /profile/edit is the editor
 
     try {
       const [unameSnap, usersSnap] = await Promise.all([
@@ -498,6 +500,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [firebaseUser?.uid]);
 
   // Real-time unread notification and message counters when signed in (Spark-optimized: 2 listeners)
+  // Spark has no scheduled functions, so each user's app removes their own old notifications.
+  useEffect(() => {
+    if (!firebaseUser) return;
+    const run = () => purgeNotifications(firebaseUser.uid).catch(() => {});
+    run();
+    const t = window.setInterval(run, 60 * 60 * 1000);
+    return () => window.clearInterval(t);
+  }, [firebaseUser]);
+
   useEffect(() => {
     if (!firebaseUser) {
       setBlockedUids([]);
@@ -517,9 +528,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // New-post alerts expire after 24 hours; an expired alert is no longer counted.
         setUnreadNotifications(
           snap.docs.filter((d) => {
-            const e: any = (d.data() as any).expiresAt;
-            const ms = e?.toMillis ? e.toMillis() : 0;
-            return !ms || ms > Date.now();
+            return !isExpired(d.data());
           }).length
         ),
       (err) => logFirestoreError(err, OperationType.LIST, 'notifications')

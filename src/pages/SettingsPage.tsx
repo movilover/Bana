@@ -8,7 +8,8 @@ import {
   setUploadSoundVolume,
 } from '@/src/lib/reactionSound';
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { SETTINGS_CATEGORIES, SettingsHub } from '@/src/components/settings/SettingsHub';
 import {
   Sun,
   Moon,
@@ -57,6 +58,8 @@ interface RestrictedRow {
 }
 
 export function SettingsPage() {
+  const { section } = useParams();
+  const [search, setSearch] = useState('');
   const { firebaseUser, profile, settings, updateLocalSettings, logout, refreshSocialFilters } = useAuth();
   const { themeMode, messengerTheme } = useTheme();
   const toast = useToast();
@@ -205,21 +208,28 @@ export function SettingsPage() {
 
   return (
     <AppShell>
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="font-display font-extrabold text-2xl">Settings & Privacy</h1>
-            <p className="text-xs text-neutral-500">
-              Manage BANA theme modes, Messenger customization, calling privacy, and account safety.
-            </p>
-          </div>
-          {savedNotice && (
-            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">{savedNotice}</span>
+      <div className="bana-flat-page max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <div className="flex items-center gap-2">
+          {section && (
+            <Link to="/settings" aria-label="Back to Settings & Privacy" className="h-10 w-10 -ml-2 rounded-full flex items-center justify-center text-2xl">‹</Link>
           )}
+          <h1 className="flex-1 font-display font-extrabold text-xl">
+            {SETTINGS_CATEGORIES.find((c) => c.id === section)?.title || 'Settings & Privacy'}
+          </h1>
+          {savedNotice && <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">{savedNotice}</span>}
         </div>
 
+        {!SETTINGS_CATEGORIES.some((c) => c.id === section) && <SettingsHub search={search} onSearch={setSearch} />}
+        {section === 'account' && (
+          <div className="divide-y divide-neutral-200 dark:divide-neutral-800 bg-white dark:bg-neutral-900">
+            <Link to="/verification" className="flex justify-between p-4 text-sm font-semibold">Verification plans and status <span>›</span></Link>
+            <Link to={profile ? `/profile/${profile.username}` : '/'} className="flex justify-between p-4 text-sm font-semibold">Edit profile and links <span>›</span></Link>
+          </div>
+        )}
+
         {/* Appearance, Messenger Theme & Bubble Style */}
-        <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4">
+        {section === 'appearance' && (
+        <section className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4">
           <h2 className="font-display font-bold text-base">Appearance & Messenger Theme</h2>
 
           <div className="space-y-2">
@@ -315,9 +325,11 @@ export function SettingsPage() {
             </div>
           </div>
         </section>
+        )}
 
         {/* Privacy & Calling Controls */}
-        <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4">
+        {section === 'privacy' && (
+        <section className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4">
           <h2 className="font-display font-bold text-base flex items-center gap-2">
             <Shield className="w-4 h-4 text-brand" /> Privacy, Messaging & Calling Controls
           </h2>
@@ -573,9 +585,11 @@ export function SettingsPage() {
             </label>
           </div>
         </section>
+        )}
 
         {/* Notification Preferences */}
-        <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-3">
+        {section === 'notifications' && (
+        <section className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-3">
           <h2 className="font-display font-bold text-base">Notification Preferences</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             {(
@@ -611,9 +625,11 @@ export function SettingsPage() {
             ))}
           </div>
         </section>
+        )}
 
         {/* Blocked & Restricted Users */}
-        <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4">
+        {section === 'blocked' && (
+        <section className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4">
           <div className="space-y-2.5">
             <h2 className="font-display font-bold text-base">Blocked Accounts ({blockedUsers.length})</h2>
             {blockedUsers.length === 0 ? (
@@ -686,9 +702,11 @@ export function SettingsPage() {
             )}
           </div>
         </section>
+        )}
 
         {/* Data Export, Sign Out & Account Deletion */}
-        <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-3">
+        {section === 'data' && (
+        <section className="bana-flat rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-3">
           <h2 className="font-display font-bold text-base">Account & Data</h2>
           <div className="flex flex-wrap gap-3">
             <button
@@ -717,6 +735,7 @@ export function SettingsPage() {
             </button>
           </div>
         </section>
+        )}
       </div>
 
       <ConfirmDialog

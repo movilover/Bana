@@ -1,3 +1,4 @@
+import { isExpired, purgeNotifications } from '@/src/lib/notificationExpiry';
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck, Settings } from 'lucide-react';
@@ -48,7 +49,7 @@ export function NotificationsPage() {
       fallbackQuery: fallbackQ,
       comparator: sortByCreatedAtDesc,
       onData: (list) => {
-        setItems(list);
+        setItems(list.filter((n) => !isExpired(n)));
         setLoading(false);
       },
       onError: (err) => {
@@ -58,6 +59,11 @@ export function NotificationsPage() {
     });
     return () => unsub();
   }, [firebaseUser]);
+
+  useEffect(() => {
+    const t = window.setInterval(() => setItems((prev) => prev.filter((n) => !isExpired(n))), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
 
   if (!firebaseUser) {
     return (
@@ -117,6 +123,16 @@ export function NotificationsPage() {
             <p className="text-xs text-neutral-500">Real-time updates across posts, Messenger, communities, and Creator Studio.</p>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="text-xs font-semibold text-neutral-500"
+              onClick={() => {
+                if (!window.confirm('Delete read and older notifications?')) return;
+                purgeNotifications(firebaseUser.uid, true).catch((e) => logFirestoreError(e, OperationType.DELETE, 'notifications'));
+              }}
+            >
+              Clear old
+            </button>
             <button
               type="button"
               onClick={markAllRead}

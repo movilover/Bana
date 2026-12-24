@@ -40,6 +40,11 @@ public class MainActivity extends Activity {
         retry = new Button(this);
         retry.setText("Retry");
         retry.setOnClickListener(v -> load(web.getUrl()));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.icon);
+        logo.setContentDescription("BANA");
+        int size = (int) (96 * getResources().getDisplayMetrics().density);
+        cover.addView(logo, size, size);
         cover.addView(spinner, -2, -2);
         cover.addView(message, -2, -2);
         cover.addView(retry, -2, -2);

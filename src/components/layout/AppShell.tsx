@@ -1,3 +1,5 @@
+import { Menu } from 'lucide-react';
+import { BanaWordmark } from '@/src/components/common/BanaBrand';
 import { createPortal } from 'react-dom';
 import { Download } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -29,8 +31,6 @@ import { BanaLogo } from '@/src/components/common/BanaLogo';
 import { Avatar } from '@/src/components/common/Avatar';
 import { CreateModal, CreateMode } from '@/src/components/create/CreateModal';
 import { SearchPopup } from '@/src/components/layout/SearchPopup';
-import { NotificationPopup } from '@/src/components/layout/NotificationPopup';
-import { ProfileDropdown } from '@/src/components/layout/ProfileDropdown';
 
 // Separate admin site (own GitHub repo). Link shows only for admins and only if VITE_ADMIN_URL is set.
 const ADMIN_URL: string = (import.meta.env.VITE_ADMIN_URL || '').trim();
@@ -294,9 +294,12 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
         {/* Top Header (Hidden on immersive Reels mobile view) */}
         {!isReelsRoute && (
           <header className="sticky top-0 z-20 h-14 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800 px-4 lg:px-6 flex items-center justify-between gap-4">
+            <Link to="/menu" aria-label="Menu" className="-ml-2 -mr-3 h-10 w-10 shrink-0 rounded-full flex items-center justify-center active:bg-neutral-100 dark:active:bg-neutral-900">
+              <Menu className="w-6 h-6" />
+            </Link>
             <div className="flex items-center gap-3 lg:hidden">
               <Link to="/discover" aria-label="BANA home">
-                <BanaLogo />
+                <BanaWordmark className="h-6 w-auto" />
               </Link>
             </div>
 
@@ -359,23 +362,16 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
               })}
 
               <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => {
+                <Link
+                  to="/notifications"
+                  onClick={(e) => {
                     if (!firebaseUser) {
+                      e.preventDefault();
                       openAuthModal('Sign in to view your notifications.');
-                      return;
                     }
-                    setProfileMenuOpen(false);
-                    setNotifOpen((o) => !o);
                   }}
                   aria-label="Notifications"
-                  aria-expanded={notifOpen}
-                  className={`relative h-9 w-9 rounded-full flex items-center justify-center transition-colors ${
-                    notifOpen
-                      ? 'bg-brand/15 text-brand'
-                      : 'bg-neutral-100 dark:bg-neutral-900 hover:bg-neutral-200/80 dark:hover:bg-neutral-800'
-                  }`}
+                  className="relative h-9 w-9 rounded-full flex items-center justify-center bg-neutral-100 dark:bg-neutral-900"
                 >
                   <Bell className="w-[18px] h-[18px]" />
                   {unreadNotifications > 0 && (
@@ -383,8 +379,8 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                       {unreadNotifications > 99 ? '99+' : unreadNotifications}
                     </span>
                   )}
-                </button>
-                <NotificationPopup isOpen={notifOpen} onClose={() => setNotifOpen(false)} />
+                </Link>
+                
               </div>
 
               {profile ? (
@@ -392,21 +388,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
                   <Link to={`/profile/${profile.username}`} aria-label="My profile" className="ml-0.5 rounded-full">
                     <Avatar src={profile.avatarUrl} name={profile.displayName} size="sm" />
                   </Link>
-                  <div className="relative -mr-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNotifOpen(false);
-                        setProfileMenuOpen((o) => !o);
-                      }}
-                      aria-label="Open menu"
-                      aria-expanded={profileMenuOpen}
-                      className="h-9 w-7 rounded-lg flex items-center justify-center hover:bg-neutral-100 dark:hover:bg-neutral-900 active:scale-95 transition"
-                    >
-                      <MoreVertical className="w-[18px] h-[18px]" />
-                    </button>
-                    <ProfileDropdown isOpen={profileMenuOpen} onClose={() => setProfileMenuOpen(false)} />
-                  </div>
+                  
                 </>
               ) : authPending ? (
                 <div className="ml-1 h-8 w-8 rounded-full bg-neutral-200 dark:bg-neutral-800 animate-pulse" aria-hidden="true" />
