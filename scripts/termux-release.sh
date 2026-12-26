@@ -6,12 +6,15 @@ say() { printf '\n== %s\n' "$*"; }
 
 say "Security bundle checksums"
 SEC=$(ls -t "$DL"/BANA_security_bundle*.zip 2>/dev/null | head -n 1 || true)
-[ -n "$SEC" ] || { echo "BANA_security_bundle.zip not found"; exit 1; }
-echo "Using: $SEC"
-unzip -q "$SEC" -d "$T/sec"
-(cd "$T/sec" && sha256sum -c --quiet MANIFEST_SHA256.txt)
-cmp "$T/sec/01_RULES_Firestore_Storage/firestore.rules" "$SRC/firestore.rules" \
-  || { echo "The two ZIPs have different rules. Download both again."; exit 1; }
+if [ -n "$SEC" ]; then
+  echo "Using: $SEC"
+  unzip -q "$SEC" -d "$T/sec"
+  (cd "$T/sec" && sha256sum -c --quiet MANIFEST_SHA256.txt)
+  cmp "$T/sec/01_RULES_Firestore_Storage/firestore.rules" "$SRC/firestore.rules" \
+    || { echo "The two ZIPs have different rules. Download both again."; exit 1; }
+else
+  echo "No security ZIP found: skipping that check (the site push does not need it)."
+fi
 
 cd "$SRC"
 say "Preflight"; node scripts/preflight-bana.mjs
@@ -25,6 +28,7 @@ else
   "$T/ts5/node_modules/.bin/tsc" --noEmit -p .
   "$T/ts5/node_modules/.bin/tsc" --noEmit -p admin
   say "Build"; VITE_BASE_PATH=/Bana/ npm run build:all
+  say "Offline security checks"; node --test tests/verification/*.test.mjs >"$T/offline.log" 2>&1 || { tail -n 30 "$T/offline.log"; exit 1; }
   say "Tests"
   if ! NO_COLOR=1 npx vitest run 2>&1 | tee "$T/test.log"; then
     if grep -qE 'Tests +1 failed' "$T/test.log" && grep -q 'press and hold opens the seven-reaction tray' "$T/test.log"; then
@@ -41,7 +45,11 @@ if [ "${AUTO_DEPLOY:-0}" != 1 ]; then
   [ "$OK" = YES ] || { echo "Stopped. Nothing was pushed."; exit 0; }
 fi
 URL="${REPO_URL:-https://github.com/movilover/Bana.git}"
-if [ -z "${REPO_URL:-}" ] && [ -d "$OLD/.git" ]; then URL=$(git -C "$OLD" remote get-url origin); fi
+# keep an existing remote (for SSH or token sign-in) only when it is this same repository
+if [ -z "${REPO_URL:-}" ] && [ -d "$OLD/.git" ]; then
+  CUR=$(git -C "$OLD" remote get-url origin 2>/dev/null || true)
+  if [[ "$CUR" =~ github\.com[:/]movilover/Bana(\.git)?$ ]]; then URL="$CUR"; fi
+fi
 git clone -q -b main "$URL" "$T/repo"
 find "$T/repo" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp -a "$SRC/." "$T/repo/"
@@ -59,15 +67,4 @@ if [ -d "$OLD" ]; then
 fi
 mv "$T/repo" "$OLD"
 
-rm -rf "$HOME/bana-security"; mkdir -p "$HOME/bana-security"
-cp "$T"/sec/01_RULES_Firestore_Storage/* "$T"/sec/02_FIREBASE_CONFIG/firebase.json "$T"/sec/02_FIREBASE_CONFIG/.firebaserc "$HOME/bana-security/"
-say "Firebase rules (only if not deployed since the Edit Profile update)"
-cat <<'N'
-npm install -g firebase-tools
-cd ~/bana-security
-firebase login --no-localhost
-firebase deploy --only firestore:rules \
-  --project bana-a5770 --dry-run
-firebase deploy --only firestore:rules \
-  --project bana-a5770
-N
+say "Site step finished. Now run Command 2 to deploy the security rules (if not done yet)."

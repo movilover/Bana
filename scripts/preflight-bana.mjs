@@ -12,6 +12,8 @@ android/app/src/main/java/io/github/movilover/bana/MainActivity.java android/app
 
 const fb = json('firebase.json');
 [fb.firestore?.rules, fb.firestore?.indexes, fb.storage?.rules].forEach((p) => p && need(p, 'firebase.json'));
+if (json('.firebaserc').projects?.default !== 'bana-a5770') problems.push('.firebaserc must point to bana-a5770');
+if (!readFileSync('worker/index.js', 'utf8').includes("PROJECT = 'bana-a5770'")) problems.push('worker/index.js must use bana-a5770');
 json('vercel.json'); json('public/app-release.json'); json('firestore.indexes.json');
 for (const dir of ['public', 'admin/public']) {
   for (const icon of json(`${dir}/manifest.webmanifest`).icons || []) need(`${dir}/${icon.src}`, 'manifest');

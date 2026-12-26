@@ -1,3 +1,4 @@
+import { TierShowcase } from '@/src/components/verification/TierShowcase';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/src/firebase';
 import { VerifiedBadge } from '@/src/components/common/BanaLogo';
@@ -193,6 +194,10 @@ export function VerificationPage() {
             <p className="mt-4 text-xs text-red-600">Some verification data could not be loaded. Refresh to try again.</p>
           )}
 
+          <div className="mt-4">
+            <TierShowcase plans={plans} selectedId={plan?.id} onSelect={setPlanId} price={(p) => formatMoney(p.price, baseConfig?.currency || 'BDT')} />
+          </div>
+
           {state === 'verified' && (
             <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-3.5 text-sm text-emerald-800 dark:text-emerald-300">
               <BadgeCheck className="w-5 h-5 shrink-0 mt-0.5" />
@@ -259,16 +264,6 @@ export function VerificationPage() {
               </p>
             ) : (
               <>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {plans.map((p) => (
-                    <button key={p.id} type="button" aria-pressed={plan?.id === p.id} onClick={() => setPlanId(p.id)}
-                      className={`text-left rounded-2xl border p-3 ${plan?.id === p.id ? 'border-brand ring-2 ring-brand/30' : 'border-neutral-200 dark:border-neutral-700'}`}>
-                      <span className="flex items-center gap-2 text-sm font-semibold"><VerifiedBadge icon={p.icon} color={p.color} />{p.name}</span>
-                      <span className="block text-xs mt-1">{formatMoney(p.price, baseConfig!.currency)} for {p.months} month(s)</span>
-                      <span className="block text-xs text-neutral-500 whitespace-pre-wrap">{p.benefits}</span>
-                    </button>
-                  ))}
-                </div>
                 {!plan && <p className="text-sm text-neutral-500">No verification plans are available yet.</p>}
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="font-display font-semibold text-sm">Verification fee</h2>

@@ -413,6 +413,7 @@ service cloud.firestore {
         && isValidString(data.displayName, 1, 80)
         && !('isMinor' in data) && !('accountRestrictionNote' in data) && !('messagingRestricted' in data) // live in userPrivate
         && data.isVerified == false
+        && !data.keys().hasAny(['verificationType', 'verifiedUntil', 'badgeIcon', 'badgeColor']) // only admins grant badges
         && data.isCreator == false
         && data.accountStatus == 'active'
         && data.followersCount == 0

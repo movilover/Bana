@@ -1,4 +1,4 @@
-import { Coins, Crown, Star } from 'lucide-react';
+import { VerifiedSeal } from '@/src/components/common/VerifiedSeal';
 import React from 'react';
 import { BadgeCheck, BadgeDollarSign, ShieldCheck, Sparkles } from 'lucide-react';
 import { BanaBrandLockup, BanaMark } from '@/src/components/common/BanaBrand';
@@ -8,14 +8,11 @@ export function BanaLogo({ compact = false }: { compact?: boolean }) {
   return compact ? <BanaMark className="h-9 w-9" /> : <BanaBrandLockup />;
 }
 
-const BADGE_ICONS: Record<string, typeof BadgeCheck> = { check: BadgeCheck, star: Star, gold: Coins, crown: Crown };
-
 export function VerifiedBadge({ size = 15, icon = 'check', color }: { size?: number; icon?: string; color?: string }) {
-  const Icon = BADGE_ICONS[icon] || BadgeCheck;
   return (
     <span title="Verified BANA Account" role="img" aria-label="Verified account" style={{ color }}
       className="inline-flex items-center text-brand dark:text-blue-400 shrink-0">
-      <Icon style={{ width: size, height: size }} />
+      <VerifiedSeal size={size} icon={icon} color={color} />
     </span>
   );
 }
@@ -37,7 +34,7 @@ export function PaidVerifiedBadge({ size = 15 }: { size?: number }) {
       aria-label="Paid verified profile"
       className="inline-flex items-center text-brand dark:text-blue-400 shrink-0"
     >
-      <BadgeCheck style={{ width: size, height: size }} />
+      <VerifiedSeal size={size} />
     </span>
   );
 }

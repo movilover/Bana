@@ -1,6 +1,7 @@
+import { LiveVerifiedBadge } from '@/src/components/common/LiveVerifiedBadge';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BadgeCheck, BarChart3, Bookmark, ChevronDown, Clock, Compass, Download, HelpCircle, LogOut, Settings, Shield, ShoppingBag, UserPlus, Users, Video } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bookmark, ChevronDown, Clock, Compass, Download, HelpCircle, LogOut, Settings, Shield, ShoppingBag, UserPlus, Users, Video, X } from 'lucide-react';
 import { AppShell } from '@/src/components/layout/AppShell';
 import { Avatar } from '@/src/components/common/Avatar';
 import { useAuth } from '@/src/contexts/AuthContext';
@@ -41,12 +42,18 @@ export function MenuPage() {
   return (
     <AppShell>
       <div className="max-w-xl mx-auto p-3 space-y-3">
-        <h1 className="text-2xl font-extrabold">Menu</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-extrabold">Menu</h1>
+          <button type="button" aria-label="Close menu" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/discover', { replace: true }))}
+            className="h-10 w-10 rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center active:scale-95">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
         {profile && (
           <div className={`${card} flex items-center gap-3 p-3`}>
             <Link to={me} className="flex flex-1 min-w-0 items-center gap-3">
               <Avatar src={profile.avatarUrl} name={profile.displayName} size="md" />
-              <span className="min-w-0"><span className="block font-bold truncate">{profile.displayName}</span><span className="block text-xs text-neutral-500">View your profile</span></span>
+              <span className="min-w-0"><span className="flex items-center gap-1 font-bold"><span className="truncate">{profile.displayName}</span><LiveVerifiedBadge uid={profile.uid} size={16} /></span><span className="block text-xs text-neutral-500">View your profile</span></span>
             </Link>
             <Link to="/verification" aria-label="Verification badge" className="h-10 w-10 flex items-center justify-center text-brand"><BadgeCheck className="w-6 h-6" /></Link>
           </div>

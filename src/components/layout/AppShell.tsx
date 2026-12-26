@@ -294,11 +294,11 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
         {/* Top Header (Hidden on immersive Reels mobile view) */}
         {!isReelsRoute && (
           <header className="sticky top-0 z-20 h-14 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800 px-4 lg:px-6 flex items-center justify-between gap-4">
-            <Link to="/menu" aria-label="Menu" className="-ml-2 -mr-3 h-10 w-10 shrink-0 rounded-full flex items-center justify-center active:bg-neutral-100 dark:active:bg-neutral-900">
-              <Menu className="w-6 h-6" />
-            </Link>
-            <div className="flex items-center gap-3 lg:hidden">
-              <Link to="/discover" aria-label="BANA home">
+            <div className="flex items-center gap-0.5 shrink-0 -ml-2">
+              <Link to="/menu" aria-label="Menu" className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center active:bg-neutral-100 dark:active:bg-neutral-900">
+                <Menu className="w-6 h-6" />
+              </Link>
+              <Link to="/discover" aria-label="BANA home" className="lg:hidden">
                 <BanaWordmark className="h-6 w-auto" />
               </Link>
             </div>

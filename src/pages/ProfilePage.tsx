@@ -1350,8 +1350,8 @@ export function ProfilePage() {
             ) : (
               <>
                 {/* Profile Tabs + View Toggle */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="bana-flat flex w-full sm:inline-flex sm:w-auto gap-0.5 p-1 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm">
+                <div className="bana-tabs flex flex-wrap items-center justify-between gap-3">
+                  <div className="bana-tabs-strip flex w-full sm:inline-flex sm:w-auto gap-0.5 p-1 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm">
                     {(
                       [
                         { id: 'posts', label: 'Grid' },
@@ -1394,7 +1394,7 @@ export function ProfilePage() {
                   </div>
 
                   {(tab === 'posts' || tab === 'videos') && (
-                    <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
+                    <div className="bana-view-toggle inline-flex items-center gap-1 p-1 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
                       <button
                         type="button"
                         onClick={() => setPostLayout('list')}
