@@ -36,7 +36,7 @@ export const DEFAULT_ADVERTISING_SETTINGS: AdvertisingSettings = {
   minTotalBudgetUsd: 10,
   frequencyCapPerSession: 3,
   requireManualReview: true,
-  feedAdInterval: 5,
+  feedAdInterval: 10,
   allowedCreativeTypes: ['image', 'video'],
   frequencyCapPerUserPerDay: 0,
   midRollEnabled: false,
@@ -44,11 +44,11 @@ export const DEFAULT_ADVERTISING_SETTINGS: AdvertisingSettings = {
   midRollPositionPct: 40,
 };
 
-/** Keep the admin-chosen interval sane (2 to 30 posts). */
+/** Keep the admin-chosen interval sane (at most one ad per 10 posts). */
 export function clampFeedAdInterval(value: unknown): number {
   const n = Math.round(Number(value));
   if (!Number.isFinite(n)) return DEFAULT_ADVERTISING_SETTINGS.feedAdInterval as number;
-  return Math.max(2, Math.min(30, n));
+  return Math.max(10, Math.min(30, n));
 }
 
 const DISMISSED_ADS_KEY = 'bana_dismissed_ads_v1';

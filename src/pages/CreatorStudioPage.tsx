@@ -1,3 +1,4 @@
+import { MonetizationCard } from '@/src/components/creator/MonetizationCard';
 import { useWithViews } from '@/src/lib/useWithViews';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -692,6 +693,11 @@ export function CreatorStudioPage() {
         )}
 
         {/* TAB 1: OVERVIEW */}
+        {activeTab === 'overview' && (
+          <MonetizationCard uid={firebaseUser.uid} followers={followers} posts={posts.length} reels={reels.length}
+            views={[...posts, ...reels].reduce((s, x: any) => s + (Number(x.viewsCount) || 0), 0)}
+            onApply={() => setActiveTab('eligibility')} />
+        )}
         {activeTab === 'overview' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <section className="lg:col-span-7 rounded-[12px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-4">

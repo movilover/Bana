@@ -92,6 +92,7 @@ export function BoostAndPaymentModal({
   const [paymentMethod, setPaymentMethod] = useState<'bKash' | 'Nagad' | 'Bank Transfer'>('bKash');
   const [senderNumber, setSenderNumber] = useState('');
   const [transactionId, setTransactionId] = useState('');
+  const [targetRegion, setTargetRegion] = useState('BD');
   const [gateways, setGateways] = useState({
     bKashNumber: '01700-000000 (Merchant)',
     nagadNumber: '01800-000000 (Merchant)',
@@ -158,6 +159,7 @@ export function BoostAndPaymentModal({
         amountUsd: selectedPkg.priceUsd,
         durationDays: selectedPkg.durationDays,
         estimatedReach: selectedPkg.estimatedReach,
+        targetRegion,
         listingSlots: selectedPkg.listingSlots || 0,
         paymentMethod,
         senderNumber: senderNumber.trim(),
@@ -278,6 +280,14 @@ export function BoostAndPaymentModal({
               </div>
 
               {/* Payment Gateway Instructions */}
+                <label className="block text-xs font-semibold">
+                  Target region
+                  <select value={targetRegion} onChange={(e) => setTargetRegion(e.target.value)} className="mt-1 w-full h-10 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-transparent px-3">
+                    <option value="BD">Bangladesh</option>
+                    <option value="SA">Saudi Arabia</option>
+                    <option value="GLOBAL">Global</option>
+                  </select>
+                </label>
               <div className="rounded-xl bg-neutral-100 dark:bg-neutral-900 p-3.5 space-y-2 text-xs">
                 <p className="font-semibold flex items-center gap-1.5">
                   <CreditCard className="w-4 h-4 text-brand" /> 2. Send Payment & Enter Transaction ID

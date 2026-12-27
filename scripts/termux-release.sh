@@ -2,6 +2,8 @@
 # Verify, then push BANA to GitHub main. Usage: termux-release.sh <folder holding the unzipped BANA_SITE>
 set -euo pipefail
 T="$1"; SRC="$T/BANA_SITE"; DL="${DOWNLOADS:-/sdcard/Download}"; OLD="$HOME/BANA_SITE"
+# Node 25+ ships its own localStorage, which breaks the DOM tests
+if [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 25 ]; then export NODE_OPTIONS=--no-experimental-webstorage; fi
 say() { printf '\n== %s\n' "$*"; }
 
 say "Security bundle checksums"

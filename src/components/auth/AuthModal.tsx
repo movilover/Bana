@@ -1,3 +1,4 @@
+import { CountryPhoneField, finishRegistration } from '@/src/components/auth/CountryPhoneField';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X, Loader2, ShieldCheck } from 'lucide-react';
@@ -19,6 +20,7 @@ export function AuthModal({ isOpen, reason, initialTab = 'login', onClose }: Aut
   const [username, setUsername] = useState('');
   const [usernameOk, setUsernameOk] = useState<boolean | null>(null);
   const [birthYear, setBirthYear] = useState('1998');
+  const [phone, setPhone] = useState({ country: 'BD', number: '' });
   const [email, setEmail] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
@@ -68,6 +70,7 @@ export function AuthModal({ isOpen, reason, initialTab = 'login', onClose }: Aut
           username,
           birthYear: Number(birthYear) || 1998,
         });
+        await finishRegistration(phone);
       }
       onClose();
     } catch (err) {
@@ -198,7 +201,7 @@ export function AuthModal({ isOpen, reason, initialTab = 'login', onClose }: Aut
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-3">
+          <form onSubmit={handleSubmit} className="bana-auth space-y-3">
             {tab === 'register' && (
               <>
                 {platformSettings.registrationOpen === false && (
@@ -251,6 +254,7 @@ export function AuthModal({ isOpen, reason, initialTab = 'login', onClose }: Aut
               </>
             )}
 
+            {tab === 'register' && <CountryPhoneField value={phone} onChange={setPhone} />}
             <input
               type="email"
               required

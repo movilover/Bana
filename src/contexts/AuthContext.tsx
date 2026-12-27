@@ -1,3 +1,4 @@
+import { alertUser, registerAlertWorker } from '@/src/lib/alerts';
 import { isExpired, purgeNotifications } from '@/src/lib/notificationExpiry';
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import {
@@ -503,6 +504,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Spark has no scheduled functions, so each user's app removes their own old notifications.
   useEffect(() => {
     if (!firebaseUser) return;
+    registerAlertWorker();
     const run = () => purgeNotifications(firebaseUser.uid).catch(() => {});
     run();
     const t = window.setInterval(run, 60 * 60 * 1000);
@@ -522,15 +524,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       where('isRead', '==', false),
       limit(30)
     );
+    let firstSnapshot = true;
     const unsubNotif = onSnapshot(
       notifQuery,
-      (snap) =>
-        // New-post alerts expire after 24 hours; an expired alert is no longer counted.
-        setUnreadNotifications(
-          snap.docs.filter((d) => {
-            return !isExpired(d.data());
-          }).length
-        ),
+      (snap) => {
+        const fresh = snap.docChanges().filter((c) => c.type === 'added' && !isExpired(c.doc.data()));
+        if (!firstSnapshot && !snap.metadata.fromCache && fresh.length) {
+          alertUser(String(fresh[0].doc.data().message || 'You have a new notification'));
+        }
+        if (!snap.metadata.fromCache) firstSnapshot = false;
+        setUnreadNotifications(snap.docs.filter((d) => !isExpired(d.data())).length);
+      },
       (err) => logFirestoreError(err, OperationType.LIST, 'notifications')
     );
 

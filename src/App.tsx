@@ -1,3 +1,4 @@
+import { RegisteredPopup } from '@/src/components/auth/RegisteredPopup';
 import React, { Suspense, lazy, useEffect } from 'react';
 import { bootStage } from '@/src/lib/bootProgress';
 import { ConnectivityBanner } from '@/src/components/common/ConnectivityBanner';
@@ -124,12 +125,15 @@ function BootReady() {
 function GlobalAuthModal() {
   const { authModalOpen, authModalReason, authModalTab, closeAuthModal } = useAuth();
   return (
+    <>
+      <RegisteredPopup />
     <AuthModal
       isOpen={authModalOpen}
       reason={authModalReason}
       initialTab={authModalTab}
       onClose={closeAuthModal}
     />
+    </>
   );
 }
 

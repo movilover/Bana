@@ -123,6 +123,9 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
   const isReelsRoute = location.pathname === '/reels';
   // On Home only, Messenger leaves the header after scrolling and floats bottom-right.
   const [scrolled, setScrolled] = useState(false);
+  const [dismissedNotice, setDismissedNotice] = useState(() => {
+    try { return localStorage.getItem('bana_notice_dismissed') || ''; } catch { return ''; }
+  });
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 80);
     onScroll();
@@ -406,7 +409,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
         )}
 
         {/* Platform Announcement Banner */}
-        {platformSettings.announcementEnabled && platformSettings.announcementMessage && (
+        {platformSettings.announcementEnabled && platformSettings.announcementMessage && platformSettings.announcementMessage !== dismissedNotice && (
           <div
             className={`border-b px-4 py-2 text-xs flex items-center gap-2 ${
               platformSettings.announcementSeverity === 'alert'
@@ -417,7 +420,12 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
             }`}
           >
             <Megaphone className="w-4 h-4 shrink-0" />
-            <span className="font-medium">{platformSettings.announcementMessage}</span>
+            <span className="font-medium flex-1">{platformSettings.announcementMessage}</span>
+            <button type="button" aria-label="Dismiss notice" className="p-1 text-base leading-none" onClick={() => {
+              const text = platformSettings.announcementMessage || '';
+              setDismissedNotice(text);
+              try { localStorage.setItem('bana_notice_dismissed', text); } catch { /* ignore */ }
+            }}>×</button>
           </div>
         )}
 

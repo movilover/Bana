@@ -17,6 +17,9 @@ const NEVER_IN_LAST_SECONDS = 30;
  * - Plays only BANA-approved video campaigns; adults only (same rule as feed ads).
  * - Skippable after 5 seconds; the video resumes from exactly where it paused.
  */
+const MIDROLL_GAP_MS = 120_000;
+let lastMidRollAt = Date.now() - 60_000;
+
 export function MidRollAd({
   videoRef,
   postId,
@@ -55,6 +58,7 @@ export function MidRollAd({
     const onTime = async () => {
       const st = state.current;
       if (!st.enabled || st.triggered || st.busy) return;
+      if (Date.now() - lastMidRollAt < MIDROLL_GAP_MS) return;
       const d = video.duration;
       const t = video.currentTime;
       if (!Number.isFinite(d) || d < st.minDuration) return;
@@ -62,6 +66,7 @@ export function MidRollAd({
       if (t < (d * st.pct) / 100) return;
       if (document.fullscreenElement) return; // never interrupt fullscreen playback
       st.busy = true;
+      lastMidRollAt = Date.now();
       try {
         const isAdult = !profile?.isMinor && (!settings?.birthYear || new Date().getFullYear() - settings.birthYear >= 18);
         const ads = await fetchEligibleAdsForPlacement('home_feed', { isAdult, viewerUid: firebaseUser?.uid });

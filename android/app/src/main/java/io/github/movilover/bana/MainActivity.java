@@ -83,6 +83,8 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA }, 2);
             }
         });
+        web.addJavascriptInterface(new Alerts(), "BanaAndroid");
+        if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 3);
         load(HOME);
     }
 
@@ -144,5 +146,23 @@ public class MainActivity extends Activity {
             else new android.app.AlertDialog.Builder(this).setMessage("Exit BANA?")
                 .setPositiveButton("Exit", (d, w) -> finish()).setNegativeButton("Stay", null).show();
         });
+    }
+
+    /** Lets the site post a system notification while the app is in the background. */
+    private class Alerts {
+        @JavascriptInterface public void notify(String title, String body) {
+            android.app.NotificationManager m = getSystemService(android.app.NotificationManager.class);
+            android.app.Notification.Builder b;
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                m.createNotificationChannel(new android.app.NotificationChannel("bana", "BANA", android.app.NotificationManager.IMPORTANCE_HIGH));
+                b = new android.app.Notification.Builder(MainActivity.this, "bana");
+            } else {
+                b = new android.app.Notification.Builder(MainActivity.this);
+            }
+            Intent open = new Intent(MainActivity.this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body).setAutoCancel(true)
+                .setContentIntent(android.app.PendingIntent.getActivity(MainActivity.this, 0, open, android.app.PendingIntent.FLAG_IMMUTABLE));
+            m.notify(1, b.build());
+        }
     }
 }

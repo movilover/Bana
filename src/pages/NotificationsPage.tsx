@@ -1,3 +1,4 @@
+import { canAskForAlerts, enableAlerts } from '@/src/lib/alerts';
 import { isExpired, purgeNotifications } from '@/src/lib/notificationExpiry';
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -123,6 +124,11 @@ export function NotificationsPage() {
             <p className="text-xs text-neutral-500">Real-time updates across posts, Messenger, communities, and Creator Studio.</p>
           </div>
           <div className="flex items-center gap-2">
+            {canAskForAlerts() && (
+              <button type="button" className="text-xs font-semibold text-brand" onClick={(e) => { const el = e.currentTarget; void enableAlerts().then(() => el.remove()); }}>
+                Turn on alerts
+              </button>
+            )}
             <button
               type="button"
               className="text-xs font-semibold text-neutral-500"

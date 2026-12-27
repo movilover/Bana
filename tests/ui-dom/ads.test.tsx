@@ -24,12 +24,12 @@ const ad = (id: string, creativeType: 'image' | 'video') => ({
 });
 
 describe('advertising frequency & eligibility', () => {
-  it('default is one ad after every 5 posts', () => {
-    expect(DEFAULT_ADVERTISING_SETTINGS.feedAdInterval).toBe(5);
+  it('default is one ad after every 10 posts', () => {
+    expect(DEFAULT_ADVERTISING_SETTINGS.feedAdInterval).toBe(10);
     expect(DEFAULT_ADVERTISING_SETTINGS.allowedCreativeTypes).toEqual(['image', 'video']);
   });
-  it('admin interval is clamped between 2 and 30 and falls back to 5', () => {
-    expect([clampFeedAdInterval(3), clampFeedAdInterval(8), clampFeedAdInterval(1), clampFeedAdInterval(999), clampFeedAdInterval('x')]).toEqual([3, 8, 2, 30, 5]);
+  it('admin interval is clamped between 10 and 30 and falls back to 10', () => {
+    expect([clampFeedAdInterval(3), clampFeedAdInterval(8), clampFeedAdInterval(1), clampFeedAdInterval(999), clampFeedAdInterval('x')]).toEqual([10, 10, 10, 30, 10]);
   });
   it('no active campaigns -> empty list (no blank Ad Card)', async () => {
     campaigns.length = 0;

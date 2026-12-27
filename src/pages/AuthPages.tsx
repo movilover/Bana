@@ -1,3 +1,4 @@
+import { CountryPhoneField, finishRegistration } from '@/src/components/auth/CountryPhoneField';
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Loader2, ArrowLeft } from 'lucide-react';
@@ -180,6 +181,7 @@ export function LoginPage() {
 export function RegisterPage() {
   const { registerWithEmail, signInWithGoogle, checkUsernameAvailable, platformSettings } = useAuth();
   const navigate = useNavigate();
+  const [phone, setPhone] = useState({ country: 'BD', number: '' });
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
   const [usernameOk, setUsernameOk] = useState<boolean | null>(null);
@@ -234,6 +236,7 @@ export function RegisterPage() {
         username,
         birthYear,
       });
+      await finishRegistration(phone);
       navigate('/discover');
     } catch (err) {
       setError(formatFirebaseErrorMessage(err));
@@ -277,7 +280,7 @@ export function RegisterPage() {
         </button>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form onSubmit={handleSubmit} className="bana-auth space-y-3.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
             <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">Display Name</label>
@@ -307,6 +310,7 @@ export function RegisterPage() {
           </div>
         </div>
 
+        <CountryPhoneField value={phone} onChange={setPhone} />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2 space-y-1">
             <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">Email</label>

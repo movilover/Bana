@@ -1,3 +1,6 @@
+import { Flag } from 'lucide-react';
+import { auth } from '@/src/firebase';
+import { submitReport } from '@/src/lib/reports';
 import React, { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Info, ShieldCheck, X } from 'lucide-react';
 import type { AdCampaign, AdPlacement } from '@/src/types/bana';
@@ -89,6 +92,23 @@ export function SponsoredAdCard({
               className="p-1 rounded hover:bg-white/10"
             >
               <Info className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Report ad"
+              aria-label="Report ad"
+              className="p-1 rounded hover:bg-white/10"
+              onClick={() => {
+                const uid = auth.currentUser?.uid;
+                if (!uid) return window.alert('Sign in to report an ad.');
+                if (!window.confirm('Report this ad as adult, misleading or harmful?')) return;
+                submitReport({ reporterId: uid, targetType: 'ad', targetId: campaign.id, reason: 'Adult, misleading or harmful ad' })
+                  .then(() => window.alert('Thanks. Our team will review it.'))
+                  .catch(() => window.alert('Could not send the report.'));
+                handleDismiss();
+              }}
+            >
+              <Flag className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
