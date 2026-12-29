@@ -341,7 +341,10 @@ function ReelSlide({
     if (isActive) {
       setIsPaused(false);
       video.play().catch(() => {
-        setIsPaused(true);
+        if (video.muted) return setIsPaused(true);
+        video.muted = true;
+        onToggleMute();
+        video.play().catch(() => setIsPaused(true));
       });
       if (!viewedRef.current && firebaseUser) {
         viewedRef.current = true;
@@ -1110,7 +1113,7 @@ export function ReelsPage() {
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [preloadMode, setPreloadMode] = useState<'auto' | 'saver'>(() =>
     detectNetworkSavingMode() ? 'saver' : 'auto'
   );

@@ -1,3 +1,6 @@
+import { Palette, Sticker } from 'lucide-react';
+import { ThemeSheet, StickerSheet } from '@/src/components/messenger/ChatSheets';
+import { loadChatTheme } from '@/src/lib/chatThemes';
 import React, { useEffect, useRef, useState } from 'react';
 import { LiveVerifiedBadge } from '@/src/components/common/LiveVerifiedBadge';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
@@ -168,6 +171,7 @@ export function MessengerPage() {
   const [replyTo, setReplyTo] = useState<BanaMessage | null>(null);
   const [editingMsg, setEditingMsg] = useState<BanaMessage | null>(null);
   const [showVoice, setShowVoice] = useState(false);
+  const [sheet, setSheet] = useState<'' | 'theme' | 'stickers'>('');
   const [reactTargetId, setReactTargetId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<
@@ -310,6 +314,7 @@ export function MessengerPage() {
   }, [firebaseUser?.uid, convLimit, convReload]);
 
   const activeConv = conversations.find((c) => c.id === conversationId) || null;
+  const chatTheme = loadChatTheme(activeConv?.id);
 
   // Call history shown inside the chat (1-to-1 conversations): one card per real call, placed by time.
   const threadCalls = useConversationCalls(activeConv && !activeConv.isGroup ? activeConv.id : null, firebaseUser?.uid);
@@ -901,19 +906,24 @@ export function MessengerPage() {
     },
     onPointerMove: (e: React.PointerEvent) => {
       const lp = longPressRef.current;
+      const dx = e.clientX - lp.x;
+      if (e.pointerType !== 'mouse' && dx > 0 && dx < 90 && Math.abs(e.clientY - lp.y) < 30) (e.currentTarget as HTMLElement).style.transform = `translateX(${dx}px)`;
       if (lp.timer && (Math.abs(e.clientX - lp.x) > 10 || Math.abs(e.clientY - lp.y) > 10)) {
         window.clearTimeout(lp.timer);
         lp.timer = null;
       }
     },
-    onPointerUp: () => {
+    onPointerUp: (e: React.PointerEvent) => {
       const lp = longPressRef.current;
+      (e.currentTarget as HTMLElement).style.transform = '';
+      if (e.pointerType !== 'mouse' && e.clientX - lp.x > 60 && Math.abs(e.clientY - lp.y) < 40) setReplyTo(m);
       if (lp.timer) {
         window.clearTimeout(lp.timer);
         lp.timer = null;
       }
     },
-    onPointerCancel: () => {
+    onPointerCancel: (e: React.PointerEvent) => {
+      (e.currentTarget as HTMLElement).style.transform = '';
       const lp = longPressRef.current;
       if (lp.timer) {
         window.clearTimeout(lp.timer);
@@ -1816,7 +1826,7 @@ export function MessengerPage() {
               )}
 
               {/* Messages Stream */}
-              <div ref={scrollRef} className={`flex-1 overflow-y-auto overscroll-contain p-4 space-y-3 ${isDarkChat ? 'bana-chat-wallpaper-dark' : 'bana-chat-wallpaper'}`}>
+              <div ref={scrollRef} style={chatTheme ? ({ background: chatTheme.background, '--chat-bubble': chatTheme.bubble } as React.CSSProperties) : undefined} className={`${chatTheme ? 'bana-chat-themed ' : ''}flex-1 overflow-y-auto overscroll-contain p-4 space-y-3 ${isDarkChat ? 'bana-chat-wallpaper-dark' : 'bana-chat-wallpaper'}`}>
                 {messagesLoading && messages.length === 0 && <CommentSkeleton rows={4} />}
                 {messagesError && (
                   <ErrorNotice message={messagesError} onRetry={() => setMessagesReload((n) => n + 1)} />
@@ -1897,6 +1907,8 @@ export function MessengerPage() {
                       <div className="flex items-end gap-1.5 max-w-[85%] sm:max-w-[70%]">
                         <div
                           {...(m.isDeleted ? {} : bindMessagePress(m))}
+                          data-mine={mine && !m.isDeleted && (m.type === 'text' || m.type === 'voice')}
+                          data-sticker={!m.isDeleted && m.fileName === 'sticker'}
                           style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none', touchAction: 'pan-y' } as React.CSSProperties}
                           className={`text-sm space-y-1.5 min-w-0 ${!m.isDeleted && (m.type === 'image' || m.type === 'video') ? 'p-0 overflow-hidden rounded-2xl' : `px-3.5 py-2.5 ${getBubbleClasses(mine, m.isDeleted)}`}`}
                         >
@@ -2336,6 +2348,10 @@ export function MessengerPage() {
                   >
                     <Paperclip className="w-4 h-4" />
                   </button>
+                  <button type="button" aria-label="Stickers" title="Stickers" disabled={pairBlockStatus !== 'allowed' || profile.messagingRestricted} onClick={() => setSheet('stickers')}
+                    className="h-10 w-9 rounded-full text-brand flex items-center justify-center shrink-0 disabled:opacity-40"><Sticker className="w-5 h-5" /></button>
+                  <button type="button" aria-label="Chat theme" title="Chat theme" onClick={() => setSheet('theme')}
+                    className="h-10 w-9 rounded-full text-brand flex items-center justify-center shrink-0"><Palette className="w-5 h-5" /></button>
                   <button
                     type="button"
                     disabled={pairBlockStatus !== 'allowed' || profile.messagingRestricted}
@@ -2647,6 +2663,11 @@ export function MessengerPage() {
         onClose={() => setStoryComposerOpen(false)}
         onCreated={() => setStoryComposerOpen(false)}
       />
+      {sheet === 'theme' && activeConv && <ThemeSheet chatId={activeConv.id} onClose={() => setSheet('')} />}
+      {sheet === 'stickers' && activeConv && (
+        <StickerSheet uid={firebaseUser.uid} chatId={activeConv.id} onClose={() => setSheet('')}
+          onSend={(url) => void sendMessage({ type: 'image', mediaUrl: url, fileName: 'sticker' })} />
+      )}
     </AppShell>
   );
 }

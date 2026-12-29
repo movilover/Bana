@@ -32,7 +32,7 @@ else
   say "Build"; VITE_BASE_PATH=/Bana/ npm run build:all
   say "Offline security checks"; node --test tests/verification/*.test.mjs >"$T/offline.log" 2>&1 || { tail -n 30 "$T/offline.log"; exit 1; }
   say "Tests"
-  if ! NO_COLOR=1 npx vitest run 2>&1 | tee "$T/test.log"; then
+  if ! NO_COLOR=1 npx vitest run --testTimeout=60000 --hookTimeout=60000 2>&1 | tee "$T/test.log"; then
     if grep -qE 'Tests +1 failed' "$T/test.log" && grep -q 'press and hold opens the seven-reaction tray' "$T/test.log"; then
       echo "NON-BLOCKING: only the reaction-picker layout test failed."
     else

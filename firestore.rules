@@ -2090,6 +2090,16 @@ service cloud.firestore {
     // A transaction ID is an unverified claim. Only canManagePaidVerification() staff can move a
     // claim to 'verified', and only by writing application + status + user atomically (see getAfter checks).
     // =========================================================
+    // Chat stickers added by the administrator.
+    match /stickers/{stickerId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSuperAdmin()
+        && incoming().keys().hasOnly(['url', 'createdAt'])
+        && incoming().url is string && incoming().url.size() <= 1000
+        && incoming().createdAt == request.time;
+      allow delete: if isSuperAdmin();
+    }
+
     match /verificationPlans/{planId} {
       allow get, list: if isSignedIn();
       allow create, update: if isSuperAdmin()

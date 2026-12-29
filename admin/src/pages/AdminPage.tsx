@@ -1,3 +1,4 @@
+import { StickerManager } from '@/src/components/admin/StickerManager';
 import { VerificationPlans } from '@/src/components/admin/VerificationPlans';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -1142,6 +1143,7 @@ export function AdminPage() {
               {activeMod === 'paid_verifications' && (
                 <>
                 <VerificationPlans canEdit={adminRole === 'super_admin'} />
+                {adminRole === 'super_admin' && firebaseUser && <StickerManager uid={firebaseUser.uid} />}
                 <AdminPaidVerificationSection
                   currentUid={firebaseUser.uid}
                   canManage={canPerformAdminAction(adminRole, 'manage_paid_verifications')}

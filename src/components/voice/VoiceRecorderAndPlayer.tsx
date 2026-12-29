@@ -288,7 +288,7 @@ export function VoiceRecorder({
       )}
 
       {status === 'recording' && (
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="bana-voice-bar flex items-center gap-2 min-w-0 rounded-full p-1.5 text-white">
           <button type="button" onClick={cancelWhileRecording} aria-label="Discard recording" className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center bg-neutral-100 dark:bg-neutral-800">
             <Trash2 className="w-4 h-4" />
           </button>
