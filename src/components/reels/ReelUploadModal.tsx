@@ -286,6 +286,11 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio, initialFil
       },
       cancel: () => controller.abort(),
     });
+    // Continue in the background: close the form and show Home with the top progress bar.
+    if (!asDraft) {
+      onClose();
+      window.dispatchEvent(new Event('bana:upload-started'));
+    }
 
     try {
       const safeName = videoFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -389,8 +394,9 @@ export function ReelUploadModal({ isOpen, onClose, onUploaded, audio, initialFil
       toast.success(asDraft ? 'Reel saved to Drafts.' : 'Reel published to BANA Reels.');
       onUploaded?.();
       window.setTimeout(() => {
+        abortControllerRef.current = null;
         resetAll();
-        onClose();
+        if (asDraft) onClose();
       }, 900);
     } catch (err: any) {
       logFirestoreError(err, OperationType.CREATE, 'reels');

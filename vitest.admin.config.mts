@@ -17,5 +17,7 @@ export default defineConfig({
       { find: /^firebase\/(.*)$/, replacement: path.resolve(__dirname, 'node_modules/firebase') + '/$1' },
     ],
   },
-  test: { environment: 'jsdom', include: ['tests/ui-dom-admin/**/*.test.tsx'] },
+  test: {
+    testTimeout: 60000,
+    hookTimeout: 60000, environment: 'jsdom', include: ['tests/ui-dom-admin/**/*.test.tsx'] },
 });

@@ -1,3 +1,4 @@
+import { HomeOnUpload } from '@/src/components/common/HomeOnUpload';
 import { RegisteredPopup } from '@/src/components/auth/RegisteredPopup';
 import React, { Suspense, lazy, useEffect } from 'react';
 import { bootStage } from '@/src/lib/bootProgress';
@@ -196,6 +197,7 @@ export default function App() {
               <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
                 <ConnectivityBanner />
                 <UploadStatusDock />
+                <HomeOnUpload />
                 <UploadSuccessHost />
                 <BootSignals />
                 <Suspense fallback={<RouteFallback />}>

@@ -2551,8 +2551,8 @@ export function MessengerPage() {
 
       {/* New Chat / Group Modal */}
       {newChatOpen && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-5 space-y-4">
+        <div className="bana-pop-wrap fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bana-pop w-full max-w-md rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display font-bold text-base">Start Chat or Group</h3>
               <button type="button" onClick={() => setNewChatOpen(false)}>

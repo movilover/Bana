@@ -345,6 +345,13 @@ export function CreateModal({
             },
           })
         : null;
+    // Media uploads continue in the background: close the form and show Home with the top progress bar.
+    if (taskId && !asDraft) {
+      setSubmitting(false);
+      resetForm();
+      onClose();
+      window.dispatchEvent(new Event('bana:upload-started'));
+    }
     const reportProgress = (p: number) => {
       setUploadProgress(p);
       if (taskId) updateUploadTask(taskId, { pct: p });
@@ -655,19 +662,22 @@ export function CreateModal({
       // Confirmed publish: the popup + "back to Home" run for real publishes only (not drafts).
       if (taskId) completeUploadTask(taskId, { announce: !asDraft });
       else if (!asDraft) announceUploadSuccess(trackedKind);
-      resetForm();
+      // A background upload has already closed this form; it may hold a new draft by now.
+      if (!taskId || asDraft) {
+        resetForm();
+        onClose();
+      }
       onCreated?.();
-      onClose();
     } catch (err: any) {
       logFirestoreError(err, OperationType.CREATE, mode === 'reel' ? 'reels' : 'posts');
       const info = classifyUploadError(err);
       if (info.code === 'UPL_UNKNOWN_001') info.description = formatFirebaseErrorMessage(err);
       const msg = files.length > 0 ? uploadErrorToText(info) : formatFirebaseErrorMessage(err);
       if (taskId) failUploadTask(taskId, msg, { retryable: info.retryable });
-      setError(msg);
+      if (!taskId || asDraft) setError(msg);
       toast.error(msg);
     } finally {
-      setSubmitting(false);
+      if (!taskId || asDraft) setSubmitting(false);
     }
   };
 

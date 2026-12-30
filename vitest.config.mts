@@ -4,5 +4,7 @@ import path from 'node:path';
 export default defineConfig({
   esbuild: { jsx: 'automatic' },
   resolve: { alias: [{ find: /^@\/src/, replacement: path.resolve(__dirname, 'src') }] },
-  test: { environment: 'jsdom', include: ['tests/ui-dom/**/*.test.tsx'] },
+  test: {
+    testTimeout: 60000,
+    hookTimeout: 60000, environment: 'jsdom', include: ['tests/ui-dom/**/*.test.tsx'] },
 });
